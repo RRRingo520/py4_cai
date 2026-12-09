@@ -1,10 +1,20 @@
-.venv/
+# virtual environments
 venv/
+.venv/
+
+# Python caches
 __pycache__/
-*.py[cod]
+*.pyc
+
+# local database: every developer has their own
 *.db
-*.sqlite3
+
+# secrets: never in git
 .env
 .env.*
-.pytest_cache/
+!.env.example
+
+# OS and editor files
 .DS_Store
+.idea/
+.vscode/
