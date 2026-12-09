@@ -11,12 +11,14 @@
 
 ## What is implemented
 
-- FastAPI application in `app/main.py`
-- `GET /api/habits` returns the current habit list as JSON
-- `POST /api/habits` replaces the whole habit list with the one sent by the browser
-- Single page `app/static/index.html` with plain JavaScript (`app/static/app.js`):
-  load the habits, add a row, remove a row and save the whole list
-- Stylesheet in `app/static/style.css`
+- FastAPI application in `app/main.py` with Jinja2 templates in `app/templates`
+- Habit list page that shows the active habits; `?show=all` also shows inactive ones
+- Create a habit with `POST /habits`
+- Update a habit with `POST /habits/{id}/update`
+- Activate or deactivate a habit with `POST /habits/{id}/toggle`
+- Delete a habit with `POST /habits/{id}/delete`
+- JSON API: `GET /api/habits` and `POST /api/habits` (replaces the whole list)
+- Error page for unknown records; the JSON API answers with JSON errors
 - Data is kept in memory for now; the database is added in the next step
 
 ## Running on your computer

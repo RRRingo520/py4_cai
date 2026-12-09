@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Habits — Habit tracker{% endblock %}
+
+{% block content %}
+<h1>Habits</h1>
+
+{% if error %}
+<p class="error">{{ error }}</p>
+{% endif %}
+
+<p class="hint">
+  {{ active_count }} active of {{ total_count }} total.
+  {% if show_all %}
+  <a class="link" href="/">Show active only</a>
+  {% else %}
+  <a class="link" href="/?show=all">Show all habits</a>
+  {% endif %}
+</p>
+
+{% if habits %}
+<div class="habit-list">
+  <div class="habit-row habit-head">
+    <span>Habit</span>
+    <span>Goal (days)</span>
+    <span>Status</span>
+    <span>Actions</span>
+  </div>
+
+  {% for habit in habits %}
+  <form class="habit-row {{ '' if habit.active else 'inactive' }}"
+        method="post" action="/habits/{{ habit.id }}/update">
+    <input class="input-name" type="text" name="name" maxlength="100"
+           value="{{ habit.name }}" required>
+    <input class="input-goal" type="number" name="goal" min="1" max="365"
+           value="{{ habit.goal }}" required>
+    <span class="badge {{ 'active' if habit.active else 'archived' }}">
+      {{ "Active" if habit.active else "Inactive" }}
+    </span>
+    <span class="row-actions">
+      <button class="button primary" type="submit">Save</button>
+      <button class="button" type="submit"
+              formaction="/habits/{{ habit.id }}/toggle">
+        {{ "Deactivate" if habit.active else "Activate" }}
+      </button>
+      <button class="button danger" type="submit"
+              formaction="/habits/{{ habit.id }}/delete"
+              onclick="return confirm('Delete this habit?');">Delete</button>
+    </span>
+  </form>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty">No active habits. Add one below.</p>
+{% endif %}
+
+<section class="create">
+  <h2>Add a habit</h2>
+  <form class="habit-row" method="post" action="/habits">
+    <input class="input-name" type="text" name="name" maxlength="100"
+           placeholder="Habit name" required>
+    <input class="input-goal" type="number" name="goal" min="1" max="365"
+           value="30" required>
+    <span></span>
+    <span class="row-actions">
+      <button class="button primary" type="submit">Create</button>
+    </span>
+  </form>
+</section>
+{% endblock %}

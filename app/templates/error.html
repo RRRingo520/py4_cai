@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Error {{ status_code }} — Habit tracker{% endblock %}
+
+{% block content %}
+<h1>Error {{ status_code }}</h1>
+<p class="error">{{ detail }}</p>
+<p><a class="link" href="/">Back to the habits</a></p>
+{% endblock %}
