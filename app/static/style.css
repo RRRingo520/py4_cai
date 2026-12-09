@@ -1,6 +1,134 @@
+:root {
+  --border: #dbe0e6;
+  --muted: #667085;
+  --accent: #2563eb;
+  --danger: #dc2626;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
-  max-width: 720px;
-  margin: 40px auto;
-  font-family: system-ui, -apple-system, sans-serif;
-  line-height: 1.5;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 20px 60px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.55;
+  color: #101828;
+}
+
+.topbar {
+  padding: 28px 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.7rem;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+main {
+  padding-top: 24px;
+}
+
+table.habits {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.habits th,
+table.habits td {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+table.habits th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+table.habits th:nth-child(2),
+table.habits td:nth-child(2) {
+  width: 140px;
+}
+
+table.habits td:last-child {
+  width: 100px;
+  text-align: right;
+}
+
+input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  background: #fff;
+}
+
+input:focus {
+  outline: 2px solid rgb(37 99 235 / 25%);
+  border-color: var(--accent);
+}
+
+.button {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.button.danger {
+  color: var(--danger);
+  border-color: #f5c2c2;
+}
+
+.button:focus-visible {
+  outline: 2px solid rgb(37 99 235 / 45%);
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.status {
+  margin-top: 14px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.status:empty {
+  display: none;
+}
+
+.status.error {
+  background: #fef2f2;
+  color: #b42318;
+}
+
+.hint {
+  color: var(--muted);
 }

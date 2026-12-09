@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Habit tracker</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Habit tracker</h1>
+    <p class="subtitle">My daily habits and their targets</p>
+  </header>
+
+  <main>
+    <table class="habits">
+      <thead>
+        <tr>
+          <th>Habit</th>
+          <th>Goal (days)</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="habits-body"></tbody>
+    </table>
+
+    <p id="empty" class="hint" hidden>No habits yet. Add the first one.</p>
+
+    <div class="actions">
+      <button id="add" class="button" type="button">Add habit</button>
+      <button id="save" class="button primary" type="button">Save all</button>
+    </div>
+
+    <p id="status" class="status" role="status"></p>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
