@@ -11,15 +11,54 @@
 
 ## What is implemented
 
-- FastAPI application in `app/main.py` with Jinja2 templates in `app/templates`
-- Habit list page that shows the active habits; `?show=all` also shows inactive ones
-- Create a habit with `POST /habits`
-- Update a habit with `POST /habits/{id}/update`
-- Activate or deactivate a habit with `POST /habits/{id}/toggle`
-- Delete a habit with `POST /habits/{id}/delete`
-- JSON API: `GET /api/habits` and `POST /api/habits` (replaces the whole list)
-- Error page for unknown records; the JSON API answers with JSON errors
-- Data is kept in memory for now; the database is added in the next step
+- FastAPI application split into modules: `app/main.py` (routes), `app/store.py`
+  (in-memory data), `app/services.py` (streak and progress calculation),
+  `app/templates`, `app/static`
+- A habit has a name, a goal in days and an active flag
+- Check in for today and undo the check-in of today
+- The current streak counts consecutive checked days ending today or yesterday:
+  when today is not checked yet the streak is measured up to yesterday, because
+  the current day is not over
+- The best streak and the total number of check-ins are kept and shown
+- A habit that reaches its goal is marked as achieved
+- Active habits can be deactivated and activated again; an inactive habit cannot
+  be checked in, but its history is kept
+- Jinja2 pages: habit cards with inline editing, progress bar and check-in button
+- JSON API with `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and meaningful status
+  codes (200, 201, 204, 404, 409, 422)
+- A demo clock: `Next day` moves the date the application treats as today, so a
+  streak can be shown without waiting for real days. `Reset` returns to the real
+  date. This helper exists for the demonstration only
+- Data is kept in memory for now; SQLite is added in the next step
+
+## Habit rules
+
+1. A habit can be checked in once per day and only for today.
+2. The streak is the number of consecutive checked days that ends today, or
+   yesterday when today is still unchecked.
+3. One missed day breaks the streak, but the best streak and the total number of
+   check-ins stay.
+4. The goal is a number of consecutive days; `progress = streak / goal`.
+5. An inactive habit cannot be checked in; its history is kept.
+
+## API
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/api/habits` | 200, list of habits |
+| GET | `/api/habits/{id}` | 200, one habit; 404 when missing |
+| POST | `/api/habits` | 201, created habit |
+| PUT | `/api/habits/{id}` | 200, replaced habit |
+| PATCH | `/api/habits/{id}` | 200, patched habit |
+| DELETE | `/api/habits/{id}` | 204, habit deleted |
+| POST | `/api/habits/{id}/check-in` | 201; 409 when already checked or inactive |
+| DELETE | `/api/habits/{id}/check-in` | 204; 404 when there was no check-in |
+| GET | `/api/clock` | 200, the date treated as today |
+| POST | `/api/clock/next-day` | 200, move the demo clock one day forward |
+| POST | `/api/clock/reset` | 200, return to the real date |
+
+Every habit in a response contains `streak`, `best_streak`, `total_check_ins`,
+`checked_today`, `achieved` and `progress` next to the stored fields.
 
 ## Running on your computer
 
@@ -31,8 +70,8 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000/ for the page and http://127.0.0.1:8000/docs for the API
-documentation.
+Open http://127.0.0.1:8000/ for the pages and http://127.0.0.1:8000/docs for the
+API documentation.
 
 ## Deployment
 
