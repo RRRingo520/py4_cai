@@ -9,8 +9,26 @@
 <p class="error">{{ error }}</p>
 {% endif %}
 
+<div class="clock">
+  <div>
+    <span class="clock-label">Demo clock</span>
+    <strong>{{ today.isoformat() }}</strong>
+    {% if today != real_today %}
+    <span class="muted">(real date {{ real_today.isoformat() }})</span>
+    {% endif %}
+  </div>
+  <div class="clock-actions">
+    <form method="post" action="/clock/next-day">
+      <button class="button" type="submit">Next day</button>
+    </form>
+    <form method="post" action="/clock/reset">
+      <button class="button" type="submit">Reset</button>
+    </form>
+  </div>
+</div>
+
 <p class="hint">
-  {{ active_count }} active of {{ total_count }} total.
+  {{ active_count }} active · {{ checked_today }} checked in today ·
   {% if show_all %}
   <a class="link" href="/">Show active only</a>
   {% else %}
@@ -18,53 +36,68 @@
   {% endif %}
 </p>
 
-{% if habits %}
-<div class="habit-list">
-  <div class="habit-row habit-head">
-    <span>Habit</span>
-    <span>Goal (days)</span>
-    <span>Status</span>
-    <span>Actions</span>
-  </div>
-
-  {% for habit in habits %}
-  <form class="habit-row {{ '' if habit.active else 'inactive' }}"
+{% if views %}
+<div class="cards">
+  {% for view in views %}
+  {% set habit = view.habit %}
+  <form class="card {{ '' if habit.active else 'inactive' }}"
         method="post" action="/habits/{{ habit.id }}/update">
-    <input class="input-name" type="text" name="name" maxlength="100"
-           value="{{ habit.name }}" required>
-    <input class="input-goal" type="number" name="goal" min="1" max="365"
-           value="{{ habit.goal }}" required>
-    <span class="badge {{ 'active' if habit.active else 'archived' }}">
-      {{ "Active" if habit.active else "Inactive" }}
-    </span>
-    <span class="row-actions">
-      <button class="button primary" type="submit">Save</button>
+    <div class="card-top">
+      <input class="input-name" type="text" name="name" maxlength="100"
+             value="{{ habit.name }}" required>
+      <input class="input-goal" type="number" name="goal" min="1" max="365"
+             value="{{ habit.goal }}" title="Goal in days" required>
+      <span class="badge {{ 'active' if habit.active else 'archived' }}">
+        {{ "Active" if habit.active else "Inactive" }}
+      </span>
+      {% if view.achieved %}
+      <span class="badge achieved">Achieved</span>
+      {% endif %}
+    </div>
+
+    <div class="card-stats">
+      <span class="streak">{{ view.streak }}<span class="muted"> / {{ habit.goal }} days</span></span>
+      <span class="bar"><span class="fill" style="width: {{ view.progress }}%"></span></span>
+      <span class="muted">best {{ view.best_streak }} · total {{ view.total_check_ins }}</span>
+    </div>
+
+    <div class="card-actions">
+      {% if view.checked_today %}
+      <button class="button done" type="submit"
+              formaction="/habits/{{ habit.id }}/uncheck">Undo today</button>
+      {% else %}
+      <button class="button primary" type="submit"
+              formaction="/habits/{{ habit.id }}/check-in"
+              {% if not habit.active %}disabled{% endif %}>Check in</button>
+      {% endif %}
       <button class="button" type="submit"
               formaction="/habits/{{ habit.id }}/toggle">
         {{ "Deactivate" if habit.active else "Activate" }}
       </button>
       <button class="button danger" type="submit"
               formaction="/habits/{{ habit.id }}/delete"
-              onclick="return confirm('Delete this habit?');">Delete</button>
-    </span>
+              onclick="return confirm('Delete this habit and all its check-ins?');">Delete</button>
+      <button class="button" type="submit">Save</button>
+    </div>
   </form>
   {% endfor %}
 </div>
 {% else %}
-<p class="empty">No active habits. Add one below.</p>
+<p class="empty">No habits to show. Add one below.</p>
 {% endif %}
 
 <section class="create">
   <h2>Add a habit</h2>
-  <form class="habit-row" method="post" action="/habits">
-    <input class="input-name" type="text" name="name" maxlength="100"
-           placeholder="Habit name" required>
-    <input class="input-goal" type="number" name="goal" min="1" max="365"
-           value="30" required>
-    <span></span>
-    <span class="row-actions">
+  <form class="card" method="post" action="/habits">
+    <div class="card-top">
+      <input class="input-name" type="text" name="name" maxlength="100"
+             placeholder="Habit name" required>
+      <input class="input-goal" type="number" name="goal" min="1" max="365"
+             value="30" title="Goal in days" required>
+    </div>
+    <div class="card-actions">
       <button class="button primary" type="submit">Create</button>
-    </span>
+    </div>
   </form>
 </section>
 {% endblock %}
