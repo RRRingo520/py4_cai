@@ -1,106 +1,117 @@
-"""In-memory storage for habits, check-ins and the demo clock."""
+"""Storage layer: habits, check-ins and the demo clock in SQLite."""
 
-from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import AppClock, CheckIn, Habit
+
+CLOCK_ID = 1
 DEMO_DAYS = 3
 
 
-@dataclass
-class Habit:
-    """A habit together with the days it was completed."""
-
-    id: int
-    name: str
-    goal: int
-    active: bool = True
-    check_ins: set[date] = field(default_factory=set)
-
-
-_habits: list[Habit] = []
-_next_id = 1
-_demo_offset = 0
+def get_clock(db: Session) -> AppClock:
+    """Return the application clock, creating it on the first call."""
+    clock = db.get(AppClock, CLOCK_ID)
+    if clock is None:
+        clock = AppClock(id=CLOCK_ID, today=date.today())
+        db.add(clock)
+        db.commit()
+        db.refresh(clock)
+    return clock
 
 
-def today() -> date:
-    """The date the application treats as today."""
-    return date.today() + timedelta(days=_demo_offset)
+def today(db: Session) -> date:
+    return get_clock(db).today
 
 
-def is_demo() -> bool:
-    return _demo_offset != 0
+def is_demo(db: Session) -> bool:
+    return get_clock(db).today != date.today()
 
 
-def next_day() -> date:
+def next_day(db: Session) -> date:
     """Move the demo clock one day forward."""
-    global _demo_offset
-    _demo_offset += 1
-    return today()
+    clock = get_clock(db)
+    clock.today = clock.today + timedelta(days=1)
+    db.commit()
+    return clock.today
 
 
-def reset_clock() -> date:
+def reset_clock(db: Session) -> date:
     """Put the demo clock back to the real date."""
-    global _demo_offset
-    _demo_offset = 0
-    return today()
+    clock = get_clock(db)
+    clock.today = date.today()
+    db.commit()
+    return clock.today
 
 
-def list_habits() -> list[Habit]:
-    return list(_habits)
+def list_habits(db: Session) -> list[Habit]:
+    return list(db.scalars(select(Habit).order_by(Habit.id)).all())
 
 
-def get_habit(habit_id: int) -> Habit | None:
-    for habit in _habits:
-        if habit.id == habit_id:
-            return habit
-    return None
+def get_habit(db: Session, habit_id: int) -> Habit | None:
+    return db.get(Habit, habit_id)
 
 
-def create_habit(name: str, goal: int) -> Habit:
-    global _next_id
-
-    habit = Habit(id=_next_id, name=name, goal=goal)
-    _habits.append(habit)
-    _next_id += 1
+def create_habit(db: Session, name: str, goal: int) -> Habit:
+    habit = Habit(name=name, goal=goal)
+    db.add(habit)
+    db.commit()
+    db.refresh(habit)
     return habit
 
 
-def delete_habit(habit: Habit) -> None:
-    _habits.remove(habit)
+def delete_habit(db: Session, habit: Habit) -> None:
+    db.delete(habit)
+    db.commit()
 
 
-def check_in(habit: Habit, day: date) -> bool:
+def checked_dates(db: Session, habit_id: int) -> set[date]:
+    rows = db.scalars(select(CheckIn.date).where(CheckIn.habit_id == habit_id)).all()
+    return set(rows)
+
+
+def check_in(db: Session, habit: Habit, day: date) -> bool:
     """Mark one day as done. Returns False when it was already marked."""
-    if day in habit.check_ins:
-        return False
-    habit.check_ins.add(day)
-    return True
-
-
-def remove_check_in(habit: Habit, day: date) -> bool:
-    """Drop the mark of one day. Returns False when there was none."""
-    if day not in habit.check_ins:
-        return False
-    habit.check_ins.remove(day)
-    return True
-
-
-def reset_demo_data() -> None:
-    """Fill the store with a few habits, used at startup."""
-    global _habits, _next_id, _demo_offset
-
-    _habits = []
-    _next_id = 1
-    _demo_offset = 0
-
-    current = today()
-    running = create_habit("Morning run", 30)
-    running.check_ins.update(
-        current - timedelta(days=offset) for offset in range(1, DEMO_DAYS + 1)
+    existing = db.scalar(
+        select(CheckIn).where(CheckIn.habit_id == habit.id, CheckIn.date == day)
     )
+    if existing is not None:
+        return False
+    db.add(CheckIn(habit_id=habit.id, date=day))
+    db.commit()
+    return True
 
-    reading = create_habit("Read 20 pages", 60)
-    reading.check_ins.add(current - timedelta(days=1))
 
-    water = create_habit("Drink 2 litres of water", 21)
-    water.active = False
+def remove_check_in(db: Session, habit: Habit, day: date) -> bool:
+    """Drop the mark of one day. Returns False when there was none."""
+    existing = db.scalar(
+        select(CheckIn).where(CheckIn.habit_id == habit.id, CheckIn.date == day)
+    )
+    if existing is None:
+        return False
+    db.delete(existing)
+    db.commit()
+    return True
+
+
+def seed_demo_data(db: Session) -> None:
+    """Insert a few habits and check-ins when the database is empty."""
+    if db.scalar(select(Habit).limit(1)) is not None:
+        return
+
+    current = get_clock(db).today
+    running = Habit(name="Morning run", goal=30)
+    reading = Habit(name="Read 20 pages", goal=60)
+    water = Habit(name="Drink 2 litres of water", goal=21, active=False)
+    db.add_all([running, reading, water])
+    db.flush()
+    db.add_all(
+        [
+            CheckIn(habit_id=running.id, date=current - timedelta(days=offset))
+            for offset in range(1, DEMO_DAYS + 1)
+        ]
+    )
+    db.add(CheckIn(habit_id=reading.id, date=current - timedelta(days=1)))
+    db.commit()
