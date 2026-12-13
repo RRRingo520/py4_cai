@@ -11,9 +11,14 @@
 
 ## What is implemented
 
-- FastAPI application split into modules: `app/main.py` (routes), `app/store.py`
-  (in-memory data), `app/services.py` (streak and progress calculation),
-  `app/templates`, `app/static`
+- FastAPI application split into modules: `app/main.py` (routes), `app/db.py`
+  (connection), `app/models.py` (tables), `app/store.py` (queries),
+  `app/services.py` (streak and progress calculation), `app/templates`,
+  `app/static`
+- SQLite storage with two related tables: `habits` and `check_ins`
+  (one habit - many check-ins); a deleted habit takes its check-ins with it
+- The tables are created on startup and three demo habits with a few check-ins
+  are inserted when the database is empty
 - A habit has a name, a goal in days and an active flag
 - Check in for today and undo the check-in of today
 - The current streak counts consecutive checked days ending today or yesterday:
@@ -29,7 +34,7 @@
 - A demo clock: `Next day` moves the date the application treats as today, so a
   streak can be shown without waiting for real days. `Reset` returns to the real
   date. This helper exists for the demonstration only
-- Data is kept in memory for now; SQLite is added in the next step
+- The data survives a restart because it is stored in `habits.db`
 
 ## Habit rules
 
@@ -72,6 +77,10 @@ uvicorn app.main:app --reload
 
 Open http://127.0.0.1:8000/ for the pages and http://127.0.0.1:8000/docs for the
 API documentation.
+
+The database file `habits.db` is created in the project root on the first start.
+To start from an empty database, stop the application and delete `habits.db`;
+the next start creates the tables and the demo data again.
 
 ## Deployment
 
