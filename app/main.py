@@ -2,15 +2,17 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import services, store
-from app.store import Habit
+from app.db import Base, SessionLocal, engine, get_db
+from app.models import Habit
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -19,8 +21,10 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Fill the in-memory store when the application starts."""
-    store.reset_demo_data()
+    """Create the tables and the demo data when the application starts."""
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        store.seed_demo_data(db)
     yield
 
 
@@ -60,6 +64,7 @@ class HabitRead(BaseModel):
     name: str
     goal: int
     active: bool
+    created_at: datetime
     streak: int
     best_streak: int
     total_check_ins: int
@@ -81,6 +86,7 @@ def to_read(view: dict) -> HabitRead:
         name=habit.name,
         goal=habit.goal,
         active=habit.active,
+        created_at=habit.created_at,
         streak=view["streak"],
         best_streak=view["best_streak"],
         total_check_ins=view["total_check_ins"],
@@ -90,16 +96,16 @@ def to_read(view: dict) -> HabitRead:
     )
 
 
-def clock_read() -> ClockRead:
+def clock_read(db: Session) -> ClockRead:
     return ClockRead(
-        today=store.today(),
+        today=store.today(db),
         real_today=date.today(),
-        is_demo=store.is_demo(),
+        is_demo=store.is_demo(db),
     )
 
 
-def get_habit_or_404(habit_id: int) -> Habit:
-    habit = store.get_habit(habit_id)
+def get_habit_or_404(db: Session, habit_id: int) -> Habit:
+    habit = store.get_habit(db, habit_id)
     if habit is None:
         raise HTTPException(status_code=404, detail="Habit not found")
     return habit
@@ -118,13 +124,17 @@ def parse_habit_form(name: str, goal: str) -> tuple[str, int] | None:
 
 def render_list(
     request: Request,
+    db: Session,
     show_all: bool,
     error: str | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
-    today_date = store.today()
-    habits = [habit for habit in store.list_habits() if show_all or habit.active]
-    views = [services.habit_view(habit, today_date) for habit in habits]
+    today_date = store.today(db)
+    habits = [habit for habit in store.list_habits(db) if show_all or habit.active]
+    views = [
+        services.habit_view(habit, store.checked_dates(db, habit.id), today_date)
+        for habit in habits
+    ]
     return templates.TemplateResponse(
         request,
         "list.html",
@@ -134,8 +144,8 @@ def render_list(
             "error": error,
             "today": today_date,
             "real_today": date.today(),
-            "active_count": sum(1 for habit in store.list_habits() if habit.active),
-            "total_count": len(store.list_habits()),
+            "active_count": len([habit for habit in store.list_habits(db) if habit.active]),
+            "total_count": len(store.list_habits(db)),
             "checked_today": sum(1 for view in views if view["checked_today"]),
         },
         status_code=status_code,
@@ -143,9 +153,11 @@ def render_list(
 
 
 @app.get("/", response_class=HTMLResponse)
-def habit_list(request: Request, show: str = "") -> HTMLResponse:
+def habit_list(
+    request: Request, show: str = "", db: Session = Depends(get_db)
+) -> HTMLResponse:
     """Show the active habits, or every habit when show=all is given."""
-    return render_list(request, show_all=show == "all")
+    return render_list(request, db, show_all=show == "all")
 
 
 @app.post("/habits", response_class=HTMLResponse)
@@ -153,13 +165,14 @@ def create_habit(
     request: Request,
     name: str = Form(""),
     goal: str = Form("30"),
+    db: Session = Depends(get_db),
 ) -> HTMLResponse:
     parsed = parse_habit_form(name, goal)
     if parsed is None:
         error = "The name must not be empty and the goal must be 1 to 365 days."
-        return render_list(request, show_all=False, error=error, status_code=422)
+        return render_list(request, db, show_all=False, error=error, status_code=422)
     clean_name, days = parsed
-    store.create_habit(clean_name, days)
+    store.create_habit(db, clean_name, days)
     return RedirectResponse("/", status_code=303)
 
 
@@ -169,141 +182,163 @@ def update_habit(
     habit_id: int,
     name: str = Form(""),
     goal: str = Form("30"),
+    db: Session = Depends(get_db),
 ) -> HTMLResponse:
-    habit = get_habit_or_404(habit_id)
+    habit = get_habit_or_404(db, habit_id)
     parsed = parse_habit_form(name, goal)
     if parsed is None:
         error = "The name must not be empty and the goal must be 1 to 365 days."
-        return render_list(request, show_all=True, error=error, status_code=422)
+        return render_list(request, db, show_all=True, error=error, status_code=422)
     habit.name, habit.goal = parsed
+    db.commit()
     return RedirectResponse("/", status_code=303)
 
 
 @app.post("/habits/{habit_id}/toggle")
-def toggle_habit(habit_id: int) -> RedirectResponse:
-    habit = get_habit_or_404(habit_id)
+def toggle_habit(habit_id: int, db: Session = Depends(get_db)) -> RedirectResponse:
+    habit = get_habit_or_404(db, habit_id)
     habit.active = not habit.active
+    db.commit()
     return RedirectResponse("/", status_code=303)
 
 
 @app.post("/habits/{habit_id}/delete")
-def delete_habit(habit_id: int) -> RedirectResponse:
-    habit = get_habit_or_404(habit_id)
-    store.delete_habit(habit)
+def delete_habit(habit_id: int, db: Session = Depends(get_db)) -> RedirectResponse:
+    habit = get_habit_or_404(db, habit_id)
+    store.delete_habit(db, habit)
     return RedirectResponse("/", status_code=303)
 
 
 @app.post("/habits/{habit_id}/check-in")
-def check_in_habit(habit_id: int) -> RedirectResponse:
-    habit = get_habit_or_404(habit_id)
+def check_in_habit(habit_id: int, db: Session = Depends(get_db)) -> RedirectResponse:
+    habit = get_habit_or_404(db, habit_id)
     if habit.active:
-        store.check_in(habit, store.today())
+        store.check_in(db, habit, store.today(db))
     return RedirectResponse("/", status_code=303)
 
 
 @app.post("/habits/{habit_id}/uncheck")
-def uncheck_habit(habit_id: int) -> RedirectResponse:
-    habit = get_habit_or_404(habit_id)
-    store.remove_check_in(habit, store.today())
+def uncheck_habit(habit_id: int, db: Session = Depends(get_db)) -> RedirectResponse:
+    habit = get_habit_or_404(db, habit_id)
+    store.remove_check_in(db, habit, store.today(db))
     return RedirectResponse("/", status_code=303)
 
 
 @app.post("/clock/next-day")
-def page_next_day() -> RedirectResponse:
-    store.next_day()
+def page_next_day(db: Session = Depends(get_db)) -> RedirectResponse:
+    store.next_day(db)
     return RedirectResponse("/", status_code=303)
 
 
 @app.post("/clock/reset")
-def page_reset_clock() -> RedirectResponse:
-    store.reset_clock()
+def page_reset_clock(db: Session = Depends(get_db)) -> RedirectResponse:
+    store.reset_clock(db)
     return RedirectResponse("/", status_code=303)
 
 
 @app.get("/api/habits", response_model=list[HabitRead])
-def api_list_habits() -> list[HabitRead]:
-    today_date = store.today()
+def api_list_habits(db: Session = Depends(get_db)) -> list[HabitRead]:
+    today_date = store.today(db)
     return [
-        to_read(services.habit_view(habit, today_date))
-        for habit in store.list_habits()
+        to_read(services.habit_view(habit, store.checked_dates(db, habit.id), today_date))
+        for habit in store.list_habits(db)
     ]
 
 
 @app.get("/api/habits/{habit_id}", response_model=HabitRead)
-def api_get_habit(habit_id: int) -> HabitRead:
-    habit = get_habit_or_404(habit_id)
-    return to_read(services.habit_view(habit, store.today()))
+def api_get_habit(habit_id: int, db: Session = Depends(get_db)) -> HabitRead:
+    habit = get_habit_or_404(db, habit_id)
+    return to_read(
+        services.habit_view(habit, store.checked_dates(db, habit.id), store.today(db))
+    )
 
 
 @app.post("/api/habits", response_model=HabitRead, status_code=201)
-def api_create_habit(payload: HabitCreate, response: Response) -> HabitRead:
-    habit = store.create_habit(payload.name.strip(), payload.goal)
-    habit.active = payload.active
+def api_create_habit(
+    payload: HabitCreate, response: Response, db: Session = Depends(get_db)
+) -> HabitRead:
+    habit = store.create_habit(db, payload.name.strip(), payload.goal)
+    if not payload.active:
+        habit.active = False
+        db.commit()
     response.headers["Location"] = f"/api/habits/{habit.id}"
-    return to_read(services.habit_view(habit, store.today()))
+    return to_read(services.habit_view(habit, set(), store.today(db)))
 
 
 @app.put("/api/habits/{habit_id}", response_model=HabitRead)
-def api_replace_habit(habit_id: int, payload: HabitReplace) -> HabitRead:
-    habit = get_habit_or_404(habit_id)
+def api_replace_habit(
+    habit_id: int, payload: HabitReplace, db: Session = Depends(get_db)
+) -> HabitRead:
+    habit = get_habit_or_404(db, habit_id)
     habit.name = payload.name.strip()
     habit.goal = payload.goal
     habit.active = payload.active
-    return to_read(services.habit_view(habit, store.today()))
+    db.commit()
+    return to_read(
+        services.habit_view(habit, store.checked_dates(db, habit.id), store.today(db))
+    )
 
 
 @app.patch("/api/habits/{habit_id}", response_model=HabitRead)
-def api_patch_habit(habit_id: int, payload: HabitPatch) -> HabitRead:
-    habit = get_habit_or_404(habit_id)
+def api_patch_habit(
+    habit_id: int, payload: HabitPatch, db: Session = Depends(get_db)
+) -> HabitRead:
+    habit = get_habit_or_404(db, habit_id)
     if payload.name is not None:
         habit.name = payload.name.strip()
     if payload.goal is not None:
         habit.goal = payload.goal
     if payload.active is not None:
         habit.active = payload.active
-    return to_read(services.habit_view(habit, store.today()))
+    db.commit()
+    return to_read(
+        services.habit_view(habit, store.checked_dates(db, habit.id), store.today(db))
+    )
 
 
 @app.delete("/api/habits/{habit_id}", status_code=204)
-def api_delete_habit(habit_id: int) -> Response:
-    habit = get_habit_or_404(habit_id)
-    store.delete_habit(habit)
+def api_delete_habit(habit_id: int, db: Session = Depends(get_db)) -> Response:
+    habit = get_habit_or_404(db, habit_id)
+    store.delete_habit(db, habit)
     return Response(status_code=204)
 
 
 @app.post("/api/habits/{habit_id}/check-in", response_model=HabitRead, status_code=201)
-def api_check_in(habit_id: int) -> HabitRead:
-    habit = get_habit_or_404(habit_id)
+def api_check_in(habit_id: int, db: Session = Depends(get_db)) -> HabitRead:
+    habit = get_habit_or_404(db, habit_id)
     if not habit.active:
         raise HTTPException(status_code=409, detail="Habit is not active")
-    if not store.check_in(habit, store.today()):
+    today_date = store.today(db)
+    if not store.check_in(db, habit, today_date):
         raise HTTPException(status_code=409, detail="Habit is already checked in today")
-    return to_read(services.habit_view(habit, store.today()))
+    return to_read(
+        services.habit_view(habit, store.checked_dates(db, habit.id), today_date)
+    )
 
 
 @app.delete("/api/habits/{habit_id}/check-in", status_code=204)
-def api_remove_check_in(habit_id: int) -> Response:
-    habit = get_habit_or_404(habit_id)
-    if not store.remove_check_in(habit, store.today()):
+def api_remove_check_in(habit_id: int, db: Session = Depends(get_db)) -> Response:
+    habit = get_habit_or_404(db, habit_id)
+    if not store.remove_check_in(db, habit, store.today(db)):
         raise HTTPException(status_code=404, detail="No check-in for today")
     return Response(status_code=204)
 
 
 @app.get("/api/clock", response_model=ClockRead)
-def api_get_clock() -> ClockRead:
-    return clock_read()
+def api_get_clock(db: Session = Depends(get_db)) -> ClockRead:
+    return clock_read(db)
 
 
 @app.post("/api/clock/next-day", response_model=ClockRead)
-def api_next_day() -> ClockRead:
-    store.next_day()
-    return clock_read()
+def api_next_day(db: Session = Depends(get_db)) -> ClockRead:
+    store.next_day(db)
+    return clock_read(db)
 
 
 @app.post("/api/clock/reset", response_model=ClockRead)
-def api_reset_clock() -> ClockRead:
-    store.reset_clock()
-    return clock_read()
+def api_reset_clock(db: Session = Depends(get_db)) -> ClockRead:
+    store.reset_clock(db)
+    return clock_read(db)
 
 
 @app.exception_handler(StarletteHTTPException)
