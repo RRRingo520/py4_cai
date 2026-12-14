@@ -55,7 +55,7 @@
 
 | Method | Path | Result |
 |---|---|---|
-| GET | `/api/habits` | 200, list of habits |
+| GET | `/api/habits` | 200, list of habits; `?status=0\|1\|2` filters by status |
 | GET | `/api/habits/{id}` | 200, one habit; 404 when missing |
 | POST | `/api/habits` | 201, created habit |
 | PUT | `/api/habits/{id}` | 200, replaced habit |

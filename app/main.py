@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -128,21 +128,27 @@ def render_list(
     request: Request,
     db: Session,
     show_all: bool,
+    status_filter: str = "",
     error: str | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
     today_date = store.today(db)
-    habits = [habit for habit in store.list_habits(db) if show_all or habit.active]
+    habits = store.list_habits(db)
+    if not show_all and not status_filter:
+        habits = [habit for habit in habits if habit.active]
     views = [
         services.habit_view(habit, store.checked_dates(db, habit.id), today_date)
         for habit in habits
     ]
+    if status_filter:
+        views = [view for view in views if view["status"] == int(status_filter)]
     return templates.TemplateResponse(
         request,
         "list.html",
         {
             "views": views,
             "show_all": show_all,
+            "status_filter": status_filter,
             "error": error,
             "today": today_date,
             "real_today": date.today(),
@@ -156,10 +162,17 @@ def render_list(
 
 @app.get("/", response_class=HTMLResponse)
 def habit_list(
-    request: Request, show: str = "", db: Session = Depends(get_db)
+    request: Request,
+    show: str = "",
+    status: str = "",
+    db: Session = Depends(get_db),
 ) -> HTMLResponse:
-    """Show the active habits, or every habit when show=all is given."""
-    return render_list(request, db, show_all=show == "all")
+    """Show the active habits; filter by status with ?status=0, 1 or 2."""
+    if status not in {"", "0", "1", "2"}:
+        raise HTTPException(status_code=422, detail="status must be 0, 1 or 2")
+    return render_list(
+        request, db, show_all=show == "all", status_filter=status
+    )
 
 
 @app.post("/habits", response_class=HTMLResponse)
@@ -239,12 +252,23 @@ def page_reset_clock(db: Session = Depends(get_db)) -> RedirectResponse:
 
 
 @app.get("/api/habits", response_model=list[HabitRead])
-def api_list_habits(db: Session = Depends(get_db)) -> list[HabitRead]:
+def api_list_habits(
+    status: int | None = Query(
+        default=None,
+        ge=0,
+        le=2,
+        description="0 paused, 1 in progress, 2 completed",
+    ),
+    db: Session = Depends(get_db),
+) -> list[HabitRead]:
     today_date = store.today(db)
-    return [
-        to_read(services.habit_view(habit, store.checked_dates(db, habit.id), today_date))
+    views = [
+        services.habit_view(habit, store.checked_dates(db, habit.id), today_date)
         for habit in store.list_habits(db)
     ]
+    if status is not None:
+        views = [view for view in views if view["status"] == status]
+    return [to_read(view) for view in views]
 
 
 @app.get("/api/habits/{habit_id}", response_model=HabitRead)
