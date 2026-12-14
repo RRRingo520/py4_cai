@@ -6,7 +6,7 @@
 **Instructor:** Kiryl Atrokhau
 **Topic:** Habits
 **Level:** satisfactory
-**Application:** to be added after deployment
+**Application:** https://py4-cai-habit.onrender.com
 **Repository:** https://github.com/RRRingo520/py4_cai
 
 ## What is implemented
@@ -84,4 +84,15 @@ the next start creates the tables and the demo data again.
 
 ## Deployment
 
-Not deployed yet.
+- Hosting: Render (free plan), a Web Service connected to this GitHub repository
+- Branch: `main`
+- Build command: `pip install -r requirements.txt`
+- Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- Environment variable: `PYTHON_VERSION=3.13.0`
+- Known limitations:
+  - The free instance sleeps after 15 minutes without requests; the first
+    request after that takes about a minute.
+  - The SQLite file lives on an ephemeral disk, so the data is reset on every
+    restart or redeploy. The application creates the tables and the demo data
+    again on startup.
+  - The demo clock is meant for the demonstration only.
