@@ -15,6 +15,20 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db import Base
 
 
+class Category(Base):
+    """A group that habits can belong to."""
+
+    __tablename__ = "categories"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), nullable=False
+    )
+
+    habits: Mapped[list["Habit"]] = relationship(back_populates="category")
+
+
 class Habit(Base):
     """A habit tracked by the service."""
 
@@ -23,11 +37,17 @@ class Habit(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     goal: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, comment="0 paused, 1 running")
+    active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, comment="0 paused, 1 running"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
     )
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
+    category: Mapped["Category | None"] = relationship(back_populates="habits")
     check_ins: Mapped[list["CheckIn"]] = relationship(
         back_populates="habit",
         cascade="all, delete-orphan",

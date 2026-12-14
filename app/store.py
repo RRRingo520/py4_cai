@@ -1,12 +1,12 @@
-"""Storage layer: habits, check-ins and the demo clock in SQLite."""
+"""Storage layer: habits, categories, check-ins and the demo clock in SQLite."""
 
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import AppClock, CheckIn, Habit
+from app.models import AppClock, Category, CheckIn, Habit
 
 CLOCK_ID = 1
 DEMO_DAYS = 3
@@ -47,6 +47,38 @@ def reset_clock(db: Session) -> date:
     return clock.today
 
 
+def list_categories(db: Session) -> list[Category]:
+    return list(db.scalars(select(Category).order_by(Category.id)).all())
+
+
+def get_category(db: Session, category_id: int) -> Category | None:
+    return db.get(Category, category_id)
+
+
+def create_category(db: Session, name: str) -> Category:
+    category = Category(name=name)
+    db.add(category)
+    db.commit()
+    db.refresh(category)
+    return category
+
+
+def delete_category(db: Session, category: Category) -> None:
+    """Delete a category; its habits stay and become uncategorised."""
+    db.execute(update(Habit).where(Habit.category_id == category.id).values(category_id=None))
+    db.delete(category)
+    db.commit()
+
+
+def category_habit_counts(db: Session) -> dict[int, int]:
+    rows = db.execute(
+        select(Habit.category_id, func.count(Habit.id))
+        .where(Habit.category_id.is_not(None))
+        .group_by(Habit.category_id)
+    ).all()
+    return {category_id: count for category_id, count in rows}
+
+
 def list_habits(db: Session) -> list[Habit]:
     return list(db.scalars(select(Habit).order_by(Habit.id)).all())
 
@@ -55,8 +87,10 @@ def get_habit(db: Session, habit_id: int) -> Habit | None:
     return db.get(Habit, habit_id)
 
 
-def create_habit(db: Session, name: str, goal: int) -> Habit:
-    habit = Habit(name=name, goal=goal)
+def create_habit(
+    db: Session, name: str, goal: int, category_id: int | None = None
+) -> Habit:
+    habit = Habit(name=name, goal=goal, category_id=category_id)
     db.add(habit)
     db.commit()
     db.refresh(habit)
@@ -102,14 +136,21 @@ def remove_check_in(db: Session, habit: Habit, day: date) -> bool:
 
 
 def seed_demo_data(db: Session) -> None:
-    """Insert a few habits and check-ins when the database is empty."""
+    """Insert a few categories, habits and check-ins when the database is empty."""
     if db.scalar(select(Habit).limit(1)) is not None:
         return
 
+    health = Category(name="Health")
+    learning = Category(name="Learning")
+    db.add_all([health, learning])
+    db.flush()
+
     current = get_clock(db).today
-    running = Habit(name="Morning run", goal=30)
-    reading = Habit(name="Read 20 pages", goal=60)
-    water = Habit(name="Drink 2 litres of water", goal=21, active=False)
+    running = Habit(name="Morning run", goal=30, category_id=health.id)
+    reading = Habit(name="Read 20 pages", goal=60, category_id=learning.id)
+    water = Habit(
+        name="Drink 2 litres of water", goal=21, active=False, category_id=health.id
+    )
     db.add_all([running, reading, water])
     db.flush()
     db.add_all(

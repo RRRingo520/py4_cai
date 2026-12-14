@@ -27,12 +27,42 @@
   </div>
 </div>
 
+<section class="categories">
+  <h2>Categories</h2>
+  <div class="category-list">
+    {% for item in categories %}
+    <form class="category-item" method="post"
+          action="/categories/{{ item.category.id }}/delete">
+      <span class="chip">{{ item.category.name }} · {{ item.habit_count }}</span>
+      <button class="chip-x" type="submit" title="Delete category"
+              onclick="return confirm('Delete this category? Its habits stay and become uncategorised.');">×</button>
+    </form>
+    {% endfor %}
+    {% if not categories %}
+    <span class="hint">No categories yet.</span>
+    {% endif %}
+  </div>
+  <form class="category-add" method="post" action="/categories">
+    <input type="text" name="name" maxlength="50" placeholder="New category" required>
+    <button class="button" type="submit">Add category</button>
+  </form>
+</section>
+
 <div class="filters">
   <a class="chip {{ 'current' if not status_filter and not show_all }}" href="/">Active</a>
   <a class="chip {{ 'current' if status_filter == '1' }}" href="/?status=1">In progress</a>
   <a class="chip {{ 'current' if status_filter == '2' }}" href="/?status=2">Completed</a>
   <a class="chip {{ 'current' if status_filter == '0' }}" href="/?status=0">Paused</a>
   <a class="chip {{ 'current' if show_all and not status_filter }}" href="/?show=all">All</a>
+</div>
+
+<div class="filters">
+  <span class="filter-label">Category:</span>
+  <a class="chip {{ 'current' if category_filter is none }}" href="/">All</a>
+  {% for item in categories %}
+  <a class="chip {{ 'current' if category_filter == item.category.id }}"
+     href="/?category_id={{ item.category.id }}">{{ item.category.name }}</a>
+  {% endfor %}
 </div>
 
 <p class="hint">
@@ -50,6 +80,15 @@
              value="{{ habit.name }}" required>
       <input class="input-goal" type="number" name="goal" min="1" max="365"
              value="{{ habit.goal }}" title="Goal in days" required>
+      <select class="input-category" name="category_id" title="Category">
+        <option value="">Uncategorised</option>
+        {% for item in categories %}
+        <option value="{{ item.category.id }}"
+                {% if habit.category_id == item.category.id %}selected{% endif %}>
+          {{ item.category.name }}
+        </option>
+        {% endfor %}
+      </select>
       <span class="badge {{ ['paused', 'active', 'completed'][view.status] }}">
         {{ ["Paused", "In progress", "Completed"][view.status] }}
       </span>
@@ -94,6 +133,12 @@
              placeholder="Habit name" required>
       <input class="input-goal" type="number" name="goal" min="1" max="365"
              value="30" title="Goal in days" required>
+      <select class="input-category" name="category_id" title="Category">
+        <option value="">Uncategorised</option>
+        {% for item in categories %}
+        <option value="{{ item.category.id }}">{{ item.category.name }}</option>
+        {% endfor %}
+      </select>
     </div>
     <div class="card-actions">
       <button class="button primary" type="submit">Create</button>

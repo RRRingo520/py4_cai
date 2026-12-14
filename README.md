@@ -15,8 +15,12 @@
   (connection), `app/models.py` (tables), `app/store.py` (queries),
   `app/services.py` (streak and progress calculation), `app/templates`,
   `app/static`
-- SQLite storage with two related tables: `habits` and `check_ins`
-  (one habit - many check-ins); a deleted habit takes its check-ins with it
+- SQLite storage with three related tables: `habits`, `check_ins` (one habit -
+  many check-ins; a deleted habit takes its check-ins with it) and `categories`
+  (one category - many habits; a deleted category keeps its habits and leaves
+  them uncategorised)
+- Categories can be created and deleted from the page and from the JSON API;
+  a habit can be assigned to one category or to none
 - The tables are created on startup and three demo habits with a few check-ins
   are inserted when the database is empty
 - A habit has a name, a goal in days and an active flag
@@ -50,12 +54,17 @@
 6. Only `active` is stored. Completion is computed from the streak, and the
    `status` field is derived as: `0` paused (not active), `1` in progress
    (active, streak below goal), `2` completed (active, streak at or above goal).
+7. A habit belongs to zero or one category. A habit payload accepts
+   `category_id`; the response also contains `category_name`.
 
 ## API
 
 | Method | Path | Result |
 |---|---|---|
-| GET | `/api/habits` | 200, list of habits; `?status=0\|1\|2` filters by status |
+| GET | `/api/habits` | 200, list of habits; `?status=0\|1\|2` and `?category_id=1` filter |
+| GET | `/api/categories` | 200, list of categories with `habit_count` |
+| POST | `/api/categories` | 201, created category |
+| DELETE | `/api/categories/{id}` | 204, category deleted; its habits become uncategorised |
 | GET | `/api/habits/{id}` | 200, one habit; 404 when missing |
 | POST | `/api/habits` | 201, created habit |
 | PUT | `/api/habits/{id}` | 200, replaced habit |

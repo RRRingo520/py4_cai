@@ -86,8 +86,14 @@ h2 {
 .filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin: 14px 0 6px;
+}
+
+.filter-label {
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .chip {
@@ -97,6 +103,50 @@ h2 {
   color: var(--muted);
   font-size: 0.85rem;
   text-decoration: none;
+}
+
+.categories {
+  margin: 16px 0 8px;
+}
+
+.category-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.category-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+}
+
+.chip-x {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--danger);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chip-x:hover {
+  border-color: #f5c2c2;
+  background: #fef2f2;
+}
+
+.category-add {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+
+.category-add input {
+  width: 220px;
 }
 
 .chip.current {
@@ -126,11 +176,13 @@ h2 {
 
 .card-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
-input {
+input,
+select {
   padding: 7px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -138,9 +190,14 @@ input {
   background: #fff;
 }
 
-input:focus {
+input:focus,
+select:focus {
   outline: 2px solid rgb(37 99 235 / 25%);
   border-color: var(--accent);
+}
+
+.input-category {
+  max-width: 150px;
 }
 
 .input-name {
