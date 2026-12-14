@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import AppClock, CheckIn, Habit
@@ -80,7 +81,11 @@ def check_in(db: Session, habit: Habit, day: date) -> bool:
     if existing is not None:
         return False
     db.add(CheckIn(habit_id=habit.id, date=day))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return False
     return True
 
 

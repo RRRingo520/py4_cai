@@ -5,6 +5,10 @@ from datetime import date, timedelta
 
 from app.models import Habit
 
+STATUS_PAUSED = 0
+STATUS_ACTIVE = 1
+STATUS_COMPLETED = 2
+
 
 def current_streak(check_ins: Iterable[date], today: date) -> int:
     """Count consecutive days ending today or yesterday.
@@ -36,16 +40,27 @@ def best_streak(check_ins: Iterable[date]) -> int:
     return best
 
 
+def habit_status(active: bool, achieved: bool) -> int:
+    """0 = paused, 1 = in progress, 2 = completed. Paused wins over completed."""
+    if not active:
+        return STATUS_PAUSED
+    if achieved:
+        return STATUS_COMPLETED
+    return STATUS_ACTIVE
+
+
 def habit_view(habit: Habit, check_ins: Iterable[date], today: date) -> dict:
     """Everything the templates and the JSON API need about one habit."""
     dates = set(check_ins)
     streak = current_streak(dates, today)
+    achieved = streak >= habit.goal
     return {
         "habit": habit,
         "streak": streak,
         "best_streak": best_streak(dates),
         "total_check_ins": len(dates),
         "checked_today": today in dates,
-        "achieved": streak >= habit.goal,
+        "achieved": achieved,
+        "status": habit_status(habit.active, achieved),
         "progress": min(100, round(streak * 100 / habit.goal)) if habit.goal else 0,
     }

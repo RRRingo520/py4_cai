@@ -47,12 +47,9 @@
              value="{{ habit.name }}" required>
       <input class="input-goal" type="number" name="goal" min="1" max="365"
              value="{{ habit.goal }}" title="Goal in days" required>
-      <span class="badge {{ 'active' if habit.active else 'archived' }}">
-        {{ "Active" if habit.active else "Inactive" }}
+      <span class="badge {{ ['paused', 'active', 'completed'][view.status] }}">
+        {{ ["Paused", "In progress", "Completed"][view.status] }}
       </span>
-      {% if view.achieved %}
-      <span class="badge achieved">Achieved</span>
-      {% endif %}
     </div>
 
     <div class="card-stats">

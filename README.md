@@ -25,7 +25,9 @@
   when today is not checked yet the streak is measured up to yesterday, because
   the current day is not over
 - The best streak and the total number of check-ins are kept and shown
-- A habit that reaches its goal is marked as achieved
+- A habit that reaches its goal is marked as achieved; every habit also exposes
+  `status`: `0` paused, `1` in progress, `2` completed. The status is derived
+  from the stored `active` flag and the computed streak, so it never goes stale
 - Active habits can be deactivated and activated again; an inactive habit cannot
   be checked in, but its history is kept
 - Jinja2 pages: habit cards with inline editing, progress bar and check-in button
@@ -45,6 +47,9 @@
    check-ins stay.
 4. The goal is a number of consecutive days; `progress = streak / goal`.
 5. An inactive habit cannot be checked in; its history is kept.
+6. Only `active` is stored. Completion is computed from the streak, and the
+   `status` field is derived as: `0` paused (not active), `1` in progress
+   (active, streak below goal), `2` completed (active, streak at or above goal).
 
 ## API
 
@@ -63,7 +68,7 @@
 | POST | `/api/clock/reset` | 200, return to the real date |
 
 Every habit in a response contains `streak`, `best_streak`, `total_check_ins`,
-`checked_today`, `achieved` and `progress` next to the stored fields.
+`checked_today`, `achieved`, `status` and `progress` next to the stored fields.
 
 ## Running on your computer
 

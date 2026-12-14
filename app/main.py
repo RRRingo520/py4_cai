@@ -70,6 +70,7 @@ class HabitRead(BaseModel):
     total_check_ins: int
     checked_today: bool
     achieved: bool
+    status: int = Field(description="0 paused, 1 in progress, 2 completed")
     progress: int
 
 
@@ -92,6 +93,7 @@ def to_read(view: dict) -> HabitRead:
         total_check_ins=view["total_check_ins"],
         checked_today=view["checked_today"],
         achieved=view["achieved"],
+        status=view["status"],
         progress=view["progress"],
     )
 
@@ -117,7 +119,7 @@ def parse_habit_form(name: str, goal: str) -> tuple[str, int] | None:
         days = int(goal)
     except (TypeError, ValueError):
         return None
-    if not clean_name or not 1 <= days <= 365:
+    if not clean_name or len(clean_name) > 100 or not 1 <= days <= 365:
         return None
     return clean_name, days
 
