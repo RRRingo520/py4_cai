@@ -7,13 +7,19 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+  {% if user %}
   <header class="topbar">
     <a class="brand" href="/">Habit tracker</a>
     <nav>
       <a class="link" href="/api/habits">JSON API</a>
       <a class="link" href="/docs">API docs</a>
+      <span class="muted">{{ user.username }}</span>
+      <form method="post" action="/logout">
+        <button class="button" type="submit">Log out</button>
+      </form>
     </nav>
   </header>
+  {% endif %}
 
   <main>
     {% block content %}{% endblock %}

@@ -8,24 +8,42 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
-    func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db import Base
+from app.db import Base, utcnow
+
+
+class User(Base):
+    """A registered account. Every habit and category belongs to one user."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(30), unique=True)
+    password_hash: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+    habits: Mapped[list["Habit"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    categories: Mapped[list["Category"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class Category(Base):
-    """A group that habits can belong to."""
+    """A group that habits can belong to; a name is unique within one user."""
 
     __tablename__ = "categories"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now(), nullable=False
-    )
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
+    user: Mapped[User] = relationship(back_populates="categories")
     habits: Mapped[list["Habit"]] = relationship(back_populates="category")
 
 
@@ -35,18 +53,18 @@ class Habit(Base):
     __tablename__ = "habits"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     goal: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
     active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, comment="0 paused, 1 running"
     )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now(), nullable=False
-    )
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
+    user: Mapped[User] = relationship(back_populates="habits")
     category: Mapped["Category | None"] = relationship(back_populates="habits")
     check_ins: Mapped[list["CheckIn"]] = relationship(
         back_populates="habit",
@@ -68,9 +86,7 @@ class CheckIn(Base):
         ForeignKey("habits.id", ondelete="CASCADE"), nullable=False, index=True
     )
     date: Mapped[date] = mapped_column(Date, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now(), nullable=False
-    )
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     habit: Mapped[Habit] = relationship(back_populates="check_ins")
 

@@ -1,19 +1,14 @@
-import os
 from collections.abc import Generator
-from pathlib import Path
+from datetime import datetime, timezone
 
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-DEFAULT_DATABASE_URL = f"sqlite:///{BASE_DIR / 'habits.db'}"
-DATABASE_URL = os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL)
+from app.config import DATABASE_URL
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 
 engine = create_engine(DATABASE_URL, connect_args=connect_args)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
 class Base(DeclarativeBase):
@@ -32,8 +27,10 @@ if DATABASE_URL.startswith("sqlite"):
 
 def get_db() -> Generator[Session, None, None]:
     """Yield a session for one request and close it afterwards."""
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+    with Session(engine) as session:
+        yield session
+
+
+def utcnow() -> datetime:
+    """SQLite does not store time zones, so naive UTC datetimes are kept."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)

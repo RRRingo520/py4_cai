@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Register | Habit tracker{% endblock %}
+
+{% block content %}
+<div class="card auth">
+  <h1>Register</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+  <form method="post" action="/register" class="stack">
+    <label>Username <input name="username" value="{{ username or '' }}" maxlength="30" required autofocus></label>
+    <label>Password <input name="password" type="password" required></label>
+    <label>Password again <input name="password_again" type="password" required></label>
+    <button class="button primary" type="submit">Create account</button>
+  </form>
+
+  <p class="muted">
+    Username: 3-30 characters. Password: at least 8 characters.
+    You get a default list of habits that you can change.
+  </p>
+  <p class="muted">Already registered? <a class="link" href="/login">Log in</a></p>
+</div>
+{% endblock %}

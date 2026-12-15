@@ -11,36 +11,51 @@
 
 ## What is implemented
 
-- FastAPI application split into modules: `app/main.py` (routes), `app/db.py`
-  (connection), `app/models.py` (tables), `app/store.py` (queries),
-  `app/services.py` (streak and progress calculation), `app/templates`,
-  `app/static`
-- SQLite storage with three related tables: `habits`, `check_ins` (one habit -
-  many check-ins; a deleted habit takes its check-ins with it) and `categories`
-  (one category - many habits; a deleted category keeps its habits and leaves
-  them uncategorised)
-- Categories can be created and deleted from the page and from the JSON API;
-  a habit can be assigned to one category or to none
-- The tables are created on startup and three demo habits with a few check-ins
-  are inserted when the database is empty
+- FastAPI application split into modules: `app/main.py` (application and
+  middleware), `app/config.py` (settings), `app/db.py` (connection),
+  `app/models.py` (tables), `app/auth.py` (passwords and login),
+  `app/services.py` (queries and calculations), `app/routers/` (accounts, pages,
+  JSON API), `app/templates`, `app/static`
+- SQLite storage with four related tables: `users`, `habits`, `categories` and
+  `check_ins` (a deleted habit takes its check-ins with it; a deleted category
+  keeps its habits and leaves them uncategorised)
+- Accounts: register, log in and log out; passwords are stored as Argon2 hashes
+- Every page needs a login; without one the browser is sent to `/login`
+- Every user sees and changes only their own habits and categories; another
+  user's record answers 404
+- A new user gets a default list of categories and habits that they can change
+- Errors are shown on the page: username already taken, wrong username or
+  password, different passwords, invalid name or goal
 - A habit has a name, a goal in days and an active flag
 - Check in for today and undo the check-in of today
-- The current streak counts consecutive checked days ending today or yesterday:
-  when today is not checked yet the streak is measured up to yesterday, because
-  the current day is not over
-- The best streak and the total number of check-ins are kept and shown
-- A habit that reaches its goal is marked as achieved; every habit also exposes
-  `status`: `0` paused, `1` in progress, `2` completed. The status is derived
-  from the stored `active` flag and the computed streak, so it never goes stale
-- Active habits can be deactivated and activated again; an inactive habit cannot
-  be checked in, but its history is kept
-- Jinja2 pages: habit cards with inline editing, progress bar and check-in button
+- The current streak counts consecutive checked days ending today or yesterday;
+  the best streak and the total number of check-ins are kept and shown
+- Status is derived: `0` paused, `1` in progress, `2` completed
+- A habit belongs to zero or one category; categories can be created and deleted
+- Jinja2 pages: habit cards with inline editing, progress bar and check-in
+  button, filters by status and category
 - JSON API with `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and meaningful status
-  codes (200, 201, 204, 404, 409, 422)
-- A demo clock: `Next day` moves the date the application treats as today, so a
-  streak can be shown without waiting for real days. `Reset` returns to the real
-  date. This helper exists for the demonstration only
+  codes (200, 201, 204, 401, 404, 409, 422)
+- A demo clock: `Next day` moves the date the application treats as today.
+  `Reset` returns to the real date. This helper exists for the demonstration only
 - The data survives a restart because it is stored in `habits.db`
+
+## Accounts and API authentication
+
+Pages and API share one signed session cookie (`SessionMiddleware` in
+`main.py`, key from `SECRET_KEY`).
+
+- After `/login` or `/register` the server stores the user id in the session
+  cookie; `/logout` clears it.
+- A request without a valid session: a page redirects to `/login`, a request
+  to `/api/...` answers `401` with a JSON body.
+- To call the API from a script or from `/docs`, first log in in the browser on
+  the same host, then send the cookie (`curl -c cookies.txt -X POST .../login`
+  and later `curl -b cookies.txt .../api/habits`). From `/docs` in a browser
+  that is already logged in the session cookie is sent automatically.
+- The user is read from the database on every request, so a deleted user is cut
+  off at once.
+- The cookie has `SameSite=Lax`, which stops forged cross-site form posts.
 
 ## Habit rules
 
@@ -54,30 +69,46 @@
 6. Only `active` is stored. Completion is computed from the streak, and the
    `status` field is derived as: `0` paused (not active), `1` in progress
    (active, streak below goal), `2` completed (active, streak at or above goal).
-7. A habit belongs to zero or one category. A habit payload accepts
-   `category_id`; the response also contains `category_name`.
+7. A habit belongs to zero or one category. The response also contains
+   `category_name`.
+8. Categories and habits of one user are private: ids of other users answer 404.
 
 ## API
 
 | Method | Path | Result |
 |---|---|---|
-| GET | `/api/habits` | 200, list of habits; `?status=0\|1\|2` and `?category_id=1` filter |
-| GET | `/api/categories` | 200, list of categories with `habit_count` |
-| POST | `/api/categories` | 201, created category |
-| DELETE | `/api/categories/{id}` | 204, category deleted; its habits become uncategorised |
-| GET | `/api/habits/{id}` | 200, one habit; 404 when missing |
+| GET | `/api/habits` | 200; `?status=0\|1\|2` and `?category_id=1` filter |
+| GET | `/api/habits/{id}` | 200; 404 when missing or another user's |
 | POST | `/api/habits` | 201, created habit |
 | PUT | `/api/habits/{id}` | 200, replaced habit |
 | PATCH | `/api/habits/{id}` | 200, patched habit |
-| DELETE | `/api/habits/{id}` | 204, habit deleted |
+| DELETE | `/api/habits/{id}` | 204 |
 | POST | `/api/habits/{id}/check-in` | 201; 409 when already checked or inactive |
 | DELETE | `/api/habits/{id}/check-in` | 204; 404 when there was no check-in |
+| GET | `/api/categories` | 200 with `habit_count` |
+| POST | `/api/categories` | 201; 409 when the name exists for this user |
+| DELETE | `/api/categories/{id}` | 204 |
 | GET | `/api/clock` | 200, the date treated as today |
-| POST | `/api/clock/next-day` | 200, move the demo clock one day forward |
-| POST | `/api/clock/reset` | 200, return to the real date |
+| POST | `/api/clock/next-day` | 200 |
+| POST | `/api/clock/reset` | 200 |
 
-Every habit in a response contains `streak`, `best_streak`, `total_check_ins`,
-`checked_today`, `achieved`, `status` and `progress` next to the stored fields.
+Every `/api/...` request without a login answers `401`.
+
+## Project structure
+
+| File | What is inside |
+|---|---|
+| `app/main.py` | application, lifespan, session middleware, error handlers, routers |
+| `app/config.py` | database URL, `SECRET_KEY`, default categories and habits |
+| `app/db.py` | engine, `Base`, `get_db`, `utcnow` |
+| `app/models.py` | `User`, `Category`, `Habit`, `CheckIn`, `AppClock` |
+| `app/auth.py` | password hashing, session helpers, `current_user`, register |
+| `app/services.py` | queries, streak and status calculations, operations |
+| `app/routers/accounts.py` | `/login`, `/register`, `/logout` |
+| `app/routers/pages.py` | HTML pages and forms |
+| `app/routers/api.py` | JSON API |
+| `app/templates/` | Jinja2 templates |
+| `app/static/` | stylesheet |
 
 ## Running on your computer
 
@@ -89,12 +120,21 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000/ for the pages and http://127.0.0.1:8000/docs for the
-API documentation.
+Open http://127.0.0.1:8000/ ; it sends you to `/login`. Register an account
+(username 3-30 characters, password at least 8 characters) and you are logged in
+at once.
 
 The database file `habits.db` is created in the project root on the first start.
-To start from an empty database, stop the application and delete `habits.db`;
-the next start creates the tables and the demo data again.
+After a change in `models.py` delete the old file; `create_all` does not change
+existing tables. This step added the `users` table and `user_id` columns, so an
+old `habits.db` must be deleted once, including on Render after the new deploy.
+
+Environment variables (all optional locally):
+
+- `SECRET_KEY` - signs the session cookie; without it a random key is made on
+  every start, so local restarts log everybody out
+- `DATABASE_URL` - defaults to `sqlite:///habits.db`
+- `PYTHON_VERSION` - used by Render
 
 ## Deployment
 
@@ -102,11 +142,12 @@ the next start creates the tables and the demo data again.
 - Branch: `main`
 - Build command: `pip install -r requirements.txt`
 - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- Environment variable: `PYTHON_VERSION=3.13.0`
+- Environment variables: `PYTHON_VERSION=3.13.0`, `SECRET_KEY` (set any long
+  random string in the Render dashboard so logins survive a restart)
 - Known limitations:
   - The free instance sleeps after 15 minutes without requests; the first
     request after that takes about a minute.
-  - The SQLite file lives on an ephemeral disk, so the data is reset on every
-    restart or redeploy. The application creates the tables and the demo data
-    again on startup.
+  - The SQLite file lives on an ephemeral disk, so the data (including
+    registered users) is reset on every restart or redeploy. The application
+    creates the tables again on startup.
   - The demo clock is meant for the demonstration only.

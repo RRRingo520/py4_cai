@@ -29,7 +29,40 @@ body {
 
 .topbar nav {
   display: flex;
+  align-items: center;
   gap: 16px;
+}
+
+.topbar nav form {
+  margin: 0;
+}
+
+.auth {
+  max-width: 400px;
+  margin: 48px auto;
+  padding: 24px 26px;
+}
+
+.auth h1 {
+  margin-top: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.stack label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.stack label input {
+  font-weight: 400;
 }
 
 .brand {
