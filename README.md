@@ -45,8 +45,18 @@
 Pages and API share one signed session cookie (`SessionMiddleware` in
 `main.py`, key from `SECRET_KEY`).
 
-- After `/login` or `/register` the server stores the user id in the session
-  cookie; `/logout` clears it.
+How the cookie works:
+
+- After `/login` or `/register` the server puts the user id into
+  `request.session` and answers `303` with the cookie `session=...`. The cookie
+  is **signed, not encrypted**: its content is readable, but the signature
+  cannot be forged without `SECRET_KEY`, so a changed user id is rejected.
+- `/logout` is a **POST** form (a GET link could be triggered by another site):
+  `request.session.clear()` empties the session and the response replaces the
+  cookie with an empty one.
+- Cookie flags: `HttpOnly` (JavaScript cannot read it), `SameSite=Lax` (not sent
+  with cross-site POSTs, which stops CSRF), `Max-Age=1209600` (two weeks),
+  `Secure` when `COOKIE_SECURE=1` or on Render (HTTPS only).
 - A request without a valid session: a page redirects to `/login`, a request
   to `/api/...` answers `401` with a JSON body.
 - To call the API from a script or from `/docs`, first log in in the browser on
@@ -55,7 +65,9 @@ Pages and API share one signed session cookie (`SessionMiddleware` in
   that is already logged in the session cookie is sent automatically.
 - The user is read from the database on every request, so a deleted user is cut
   off at once.
-- The cookie has `SameSite=Lax`, which stops forged cross-site form posts.
+- A forged cookie is treated as anonymous: `curl -b
+  'session=eyJ1c2VyX2lkIjogMX0=.abcdef.ghijkl' http://127.0.0.1:8000/` answers
+  `303` to `/login`, and the same cookie on `/api/habits` answers `401`.
 
 ## Habit rules
 
@@ -133,6 +145,9 @@ Environment variables (all optional locally):
 
 - `SECRET_KEY` - signs the session cookie; without it a random key is made on
   every start, so local restarts log everybody out
+- `COOKIE_SECURE` - `1` adds the `Secure` flag to the session cookie (HTTPS
+  only); on Render it is on automatically, locally it is off because the site
+  runs over HTTP
 - `DATABASE_URL` - defaults to `sqlite:///habits.db`
 - `PYTHON_VERSION` - used by Render
 
@@ -143,7 +158,8 @@ Environment variables (all optional locally):
 - Build command: `pip install -r requirements.txt`
 - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - Environment variables: `PYTHON_VERSION=3.13.0`, `SECRET_KEY` (set any long
-  random string in the Render dashboard so logins survive a restart)
+  random string in the Render dashboard so logins survive a restart);
+  `COOKIE_SECURE` is on automatically on Render because the site is HTTPS
 - Known limitations:
   - The free instance sleeps after 15 minutes without requests; the first
     request after that takes about a minute.

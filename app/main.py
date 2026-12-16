@@ -12,7 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 import app.models  # noqa: F401  registers the tables in Base.metadata
 from app import services
 from app.auth import NotAuthenticated
-from app.config import SECRET_KEY, STATIC_DIR
+from app.config import COOKIE_SECURE, SECRET_KEY, SESSION_MAX_AGE, STATIC_DIR
 from app.db import Base, engine
 from app.routers import accounts, api, pages
 from app.routers.pages import templates
@@ -33,7 +33,15 @@ app = FastAPI(title="Habit tracker", lifespan=lifespan)
 # Keeps the login in a signed cookie: the browser cannot change it without the key.
 # same_site="lax": the browser does not send the cookie with POST requests that
 # come from other sites, which stops forged forms (CSRF).
-app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY, same_site="lax")
+# https_only: the Secure flag, on for HTTPS (Render) and off for local http.
+# httponly is always on: JavaScript cannot read the cookie.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=SECRET_KEY,
+    same_site="lax",
+    https_only=COOKIE_SECURE,
+    max_age=SESSION_MAX_AGE,
+)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
