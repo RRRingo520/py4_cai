@@ -161,20 +161,32 @@ def best_streak(check_ins: Iterable[date]) -> int:
     return best
 
 
-def habit_status(active: bool, achieved: bool) -> int:
-    """0 = paused, 1 = in progress, 2 = completed. Paused wins over completed."""
+def habit_status(active: bool, achieved: bool, completed: bool) -> int:
+    """0 = paused, 1 = in progress, 2 = completed.
+
+    Completion is final: a completed habit stays completed even if it is paused
+    or its old check-ins fall out of the current streak.
+    """
+    if completed or achieved:
+        return STATUS_COMPLETED
     if not active:
         return STATUS_PAUSED
-    if achieved:
-        return STATUS_COMPLETED
     return STATUS_ACTIVE
 
 
 def habit_view(habit: Habit, check_ins: Iterable[date], today_date: date) -> dict:
     """Everything the templates and the JSON API need about one habit."""
     dates = set(check_ins)
-    streak = current_streak(dates, today_date)
-    achieved = streak >= habit.goal
+    completed = habit.completed_at is not None
+    # a completed habit is frozen at the day it was completed
+    streak = current_streak(dates, habit.completed_at or today_date)
+    achieved = completed or streak >= habit.goal
+    if completed:
+        progress = 100
+    elif habit.goal:
+        progress = min(100, round(streak * 100 / habit.goal))
+    else:
+        progress = 0
     return {
         "habit": habit,
         "streak": streak,
@@ -182,8 +194,9 @@ def habit_view(habit: Habit, check_ins: Iterable[date], today_date: date) -> dic
         "total_check_ins": len(dates),
         "checked_today": today_date in dates,
         "achieved": achieved,
-        "status": habit_status(habit.active, achieved),
-        "progress": min(100, round(streak * 100 / habit.goal)) if habit.goal else 0,
+        "completed": completed,
+        "status": habit_status(habit.active, achieved, completed),
+        "progress": progress,
     }
 
 
@@ -231,6 +244,15 @@ def delete_category(session: Session, category: Category) -> None:
     session.commit()
 
 
+def complete_if_reached(session: Session, habit: Habit, day: date) -> None:
+    """Set completed_at once the streak reaches the goal. Does not commit."""
+    if habit.completed_at is not None:
+        return
+    streak = current_streak(checked_dates(session, habit.id), day)
+    if streak >= habit.goal:
+        habit.completed_at = day
+
+
 def check_in(session: Session, habit: Habit, day: date) -> bool:
     """Mark one day as done. Returns False when it was already marked."""
     existing = session.scalar(
@@ -244,6 +266,8 @@ def check_in(session: Session, habit: Habit, day: date) -> bool:
     except IntegrityError:
         session.rollback()
         return False
+    complete_if_reached(session, habit, day)
+    session.commit()
     return True
 
 

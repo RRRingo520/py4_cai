@@ -30,7 +30,9 @@
 - Check in for today and undo the check-in of today
 - The current streak counts consecutive checked days ending today or yesterday;
   the best streak and the total number of check-ins are kept and shown
-- Status is derived: `0` paused, `1` in progress, `2` completed
+- When the streak reaches the goal the habit is completed: `completed_at` is set
+  and the habit is locked (no more check-ins, undo, edits or deactivation; it
+  can only be deleted); status is `0` paused, `1` in progress, `2` completed
 - A habit belongs to zero or one category; categories can be created and deleted
 - Jinja2 pages: habit cards with inline editing, progress bar and check-in
   button, filters by status and category
@@ -96,11 +98,15 @@ How the cookie works:
    check-ins stay.
 4. The goal is a number of consecutive days; `progress = streak / goal`.
 5. An inactive habit cannot be checked in; its history is kept.
-6. Only `active` is stored. Completion is computed from the streak, and the
-   `status` field is derived as: `0` paused (not active), `1` in progress
-   (active, streak below goal), `2` completed (active, streak at or above goal).
+6. Completion is stored in `habits.completed_at` (a date). It is set once the
+   streak reaches the goal, both after a check-in and after the goal is lowered
+   by an edit. The status is then `2` forever: it does not drop when days pass
+   or when the habit is paused. A completed habit is locked: check-in, undo,
+   editing (PUT/PATCH) and deactivation answer `409`, the page shows disabled
+   fields and only the Delete button. Otherwise `status` is `0` paused (not
+   active) or `1` in progress.
 7. A habit belongs to zero or one category. The response also contains
-   `category_name`.
+   `category_name` and `completed_at`.
 8. Categories and habits of one user are private: ids of other users answer 404.
 
 ## API

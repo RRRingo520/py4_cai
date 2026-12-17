@@ -64,6 +64,8 @@ class Habit(Base):
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # set once the streak reaches the goal; a completed habit is locked
+    completed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     user: Mapped[User] = relationship(back_populates="habits")
     category: Mapped["Category | None"] = relationship(back_populates="habits")

@@ -66,6 +66,7 @@ class HabitRead(BaseModel):
     created_at: datetime
     category_id: int | None
     category_name: str | None
+    completed_at: date | None
     streak: int
     best_streak: int
     total_check_ins: int
@@ -91,6 +92,7 @@ def to_read(view: dict) -> HabitRead:
         created_at=habit.created_at,
         category_id=habit.category_id,
         category_name=habit.category.name if habit.category else None,
+        completed_at=habit.completed_at,
         streak=view["streak"],
         best_streak=view["best_streak"],
         total_check_ins=view["total_check_ins"],
@@ -228,11 +230,14 @@ def api_replace_habit(
     session: Session = Depends(get_db),
 ) -> HabitRead:
     habit = services.get_habit_or_404(session, user, habit_id)
+    if habit.completed_at is not None:
+        raise HTTPException(status_code=409, detail="Habit is completed and cannot be changed")
     check_category_exists(session, user, payload.category_id)
     habit.name = payload.name.strip()
     habit.goal = payload.goal
     habit.active = payload.active
     habit.category_id = payload.category_id
+    services.complete_if_reached(session, habit, services.today(session))
     session.commit()
     return to_read(
         services.habit_view(
@@ -249,6 +254,8 @@ def api_patch_habit(
     session: Session = Depends(get_db),
 ) -> HabitRead:
     habit = services.get_habit_or_404(session, user, habit_id)
+    if habit.completed_at is not None:
+        raise HTTPException(status_code=409, detail="Habit is completed and cannot be changed")
     if payload.category_id is not None:
         check_category_exists(session, user, payload.category_id)
         habit.category_id = payload.category_id
@@ -258,6 +265,7 @@ def api_patch_habit(
         habit.goal = payload.goal
     if payload.active is not None:
         habit.active = payload.active
+    services.complete_if_reached(session, habit, services.today(session))
     session.commit()
     return to_read(
         services.habit_view(
@@ -284,6 +292,8 @@ def api_check_in(
     session: Session = Depends(get_db),
 ) -> HabitRead:
     habit = services.get_habit_or_404(session, user, habit_id)
+    if habit.completed_at is not None:
+        raise HTTPException(status_code=409, detail="Habit is already completed")
     if not habit.active:
         raise HTTPException(status_code=409, detail="Habit is not active")
     today_date = services.today(session)
@@ -303,6 +313,8 @@ def api_remove_check_in(
     session: Session = Depends(get_db),
 ) -> Response:
     habit = services.get_habit_or_404(session, user, habit_id)
+    if habit.completed_at is not None:
+        raise HTTPException(status_code=409, detail="Habit is completed and cannot be changed")
     if not services.remove_check_in(session, habit, services.today(session)):
         raise HTTPException(status_code=404, detail="No check-in for today")
     return Response(status_code=204)

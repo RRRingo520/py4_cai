@@ -60,10 +60,11 @@
         method="post" action="/habits/{{ habit.id }}/update">
     <div class="card-top">
       <input class="input-name" type="text" name="name" maxlength="100"
-             value="{{ habit.name }}" required>
+             value="{{ habit.name }}" required {% if view.completed %}disabled{% endif %}>
       <input class="input-goal" type="number" name="goal" min="1" max="365"
-             value="{{ habit.goal }}" title="Goal in days" required>
-      <select class="input-category" name="category_id" title="Category">
+             value="{{ habit.goal }}" title="Goal in days" required {% if view.completed %}disabled{% endif %}>
+      <select class="input-category" name="category_id" title="Category"
+              {% if view.completed %}disabled{% endif %}>
         <option value="">Uncategorised</option>
         {% for item in categories %}
         <option value="{{ item.category.id }}"
@@ -81,9 +82,17 @@
       <span class="streak">{{ view.streak }}<span class="muted"> / {{ habit.goal }} days</span></span>
       <span class="bar"><span class="fill" style="width: {{ view.progress }}%"></span></span>
       <span class="muted">best {{ view.best_streak }} · total {{ view.total_check_ins }}</span>
+      {% if view.completed %}
+      <span class="muted">· completed {{ habit.completed_at.isoformat() }}</span>
+      {% endif %}
     </div>
 
     <div class="card-actions">
+      {% if view.completed %}
+      <button class="button danger" type="submit"
+              formaction="/habits/{{ habit.id }}/delete"
+              onclick="return confirm('Delete this habit and all its check-ins?');">Delete</button>
+      {% else %}
       {% if view.checked_today %}
       <button class="button done" type="submit"
               formaction="/habits/{{ habit.id }}/uncheck">Undo today</button>
@@ -100,6 +109,7 @@
               formaction="/habits/{{ habit.id }}/delete"
               onclick="return confirm('Delete this habit and all its check-ins?');">Delete</button>
       <button class="button" type="submit">Save</button>
+      {% endif %}
     </div>
   </form>
   {% endfor %}
