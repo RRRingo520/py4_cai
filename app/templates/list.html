@@ -58,6 +58,7 @@
   {% set habit = view.habit %}
   <form class="card {{ '' if habit.active else 'inactive' }}"
         method="post" action="/habits/{{ habit.id }}/update">
+    <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true">Save</button>
     <div class="card-top">
       <input class="input-name" type="text" name="name" maxlength="100"
              value="{{ habit.name }}" required {% if view.completed %}disabled{% endif %}>
