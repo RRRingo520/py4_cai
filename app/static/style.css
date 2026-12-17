@@ -40,14 +40,16 @@ body {
 table.users {
   width: 100%;
   border-collapse: collapse;
+  margin-bottom: 28px;
 }
 
 table.users th,
 table.users td {
-  padding: 8px 10px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
+  white-space: nowrap;
 }
 
 table.users th {
@@ -61,24 +63,17 @@ table.users .num {
   text-align: right;
 }
 
-table.users .actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+table.users td.actions {
+  text-align: right;
 }
 
-table.users .actions form {
+table.users td.actions form {
+  display: inline;
   margin: 0;
 }
 
 .admin-add {
   max-width: 360px;
-}
-
-.auth {
-  max-width: 400px;
-  margin: 48px auto;
-  padding: 24px 26px;
 }
 
 .auth h1 {
@@ -406,3 +401,10 @@ select:focus {
 .empty {
   color: var(--muted);
 }
+
+.card.auth {
+  max-width: 400px;
+  margin: 10vh auto;
+  padding: 26px 28px;
+}
+
