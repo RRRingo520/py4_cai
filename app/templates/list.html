@@ -3,11 +3,17 @@
 {% block title %}Habits — Habit tracker{% endblock %}
 
 {% block content %}
-<h1>Habits</h1>
-
 {% if error %}
 <p class="error">{{ error }}</p>
 {% endif %}
+
+<div class="page-head">
+  <h1>Habits</h1>
+  <div class="page-actions">
+    <button class="button" type="button" data-dialog-open="categories-dialog">Categories</button>
+    <button class="button primary" type="button" data-dialog-open="new-habit-dialog">New habit</button>
+  </div>
+</div>
 
 <div class="clock">
   <div>
@@ -27,36 +33,13 @@
   </div>
 </div>
 
-<section class="categories">
-  <h2>Categories</h2>
-  <div class="category-list">
-    {% for item in categories %}
-    <form class="category-item" method="post"
-          action="/categories/{{ item.category.id }}/delete">
-      <span class="chip">{{ item.category.name }} · {{ item.habit_count }}</span>
-      <button class="chip-x" type="submit" title="Delete category"
-              onclick="return confirm('Delete this category? Its habits stay and become uncategorised.');">×</button>
-    </form>
-    {% endfor %}
-    {% if not categories %}
-    <span class="hint">No categories yet.</span>
-    {% endif %}
-  </div>
-  <form class="category-add" method="post" action="/categories">
-    <input type="text" name="name" maxlength="50" placeholder="New category" required>
-    <button class="button" type="submit">Add category</button>
-  </form>
-</section>
-
 <div class="filters">
   <a class="chip {{ 'current' if not status_filter and not show_all }}" href="/">Active</a>
   <a class="chip {{ 'current' if status_filter == '1' }}" href="/?status=1">In progress</a>
   <a class="chip {{ 'current' if status_filter == '2' }}" href="/?status=2">Completed</a>
   <a class="chip {{ 'current' if status_filter == '0' }}" href="/?status=0">Paused</a>
   <a class="chip {{ 'current' if show_all and not status_filter }}" href="/?show=all">All</a>
-</div>
-
-<div class="filters">
+  <span class="filter-sep"></span>
   <span class="filter-label">Category:</span>
   <a class="chip {{ 'current' if category_filter is none }}" href="/">All</a>
   {% for item in categories %}
@@ -122,27 +105,58 @@
   {% endfor %}
 </div>
 {% else %}
-<p class="empty">No habits to show. Add one below.</p>
+<p class="empty">No habits to show.</p>
 {% endif %}
 
-<section class="create">
-  <h2>Add a habit</h2>
-  <form class="card" method="post" action="/habits">
-    <div class="card-top">
-      <input class="input-name" type="text" name="name" maxlength="100"
-             placeholder="Habit name" required>
-      <input class="input-goal" type="number" name="goal" min="1" max="365"
-             value="30" title="Goal in days" required>
-      <select class="input-category" name="category_id" title="Category">
+<dialog id="new-habit-dialog" class="dialog">
+  <form method="post" action="/habits" class="stack">
+    <h2>New habit</h2>
+    <label>Name
+      <input name="name" type="text" maxlength="100" required autofocus>
+    </label>
+    <label>Goal (days)
+      <input name="goal" type="number" min="1" max="365" value="30" required>
+    </label>
+    <label>Category
+      <select name="category_id">
         <option value="">Uncategorised</option>
         {% for item in categories %}
         <option value="{{ item.category.id }}">{{ item.category.name }}</option>
         {% endfor %}
       </select>
-    </div>
+    </label>
     <div class="card-actions">
       <button class="button primary" type="submit">Create</button>
+      <button class="button" type="button" data-dialog-close>Cancel</button>
     </div>
   </form>
-</section>
+</dialog>
+
+<dialog id="categories-dialog" class="dialog">
+  <h2>Categories</h2>
+  <div class="category-list">
+    {% for item in categories %}
+    <form class="category-item" method="post"
+          action="/categories/{{ item.category.id }}/delete">
+      <span class="chip">{{ item.category.name }} · {{ item.habit_count }}</span>
+      <button class="chip-x" type="submit" title="Delete category"
+              onclick="return confirm('Delete this category? Its habits stay and become uncategorised.');">×</button>
+    </form>
+    {% endfor %}
+    {% if not categories %}
+    <span class="hint">No categories yet.</span>
+    {% endif %}
+  </div>
+  <form method="post" action="/categories" class="stack">
+    <label>New category
+      <input name="name" type="text" maxlength="50" required>
+    </label>
+    <div class="card-actions">
+      <button class="button primary" type="submit">Add category</button>
+      <button class="button" type="button" data-dialog-close>Close</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/static/ui.js"></script>
 {% endblock %}

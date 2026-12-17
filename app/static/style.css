@@ -408,3 +408,57 @@ select:focus {
   padding: 26px 28px;
 }
 
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 24px 0 16px;
+}
+
+.page-head h1 {
+  margin: 0;
+}
+
+.page-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.filter-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.stack select {
+  width: 100%;
+}
+
+.dialog {
+  width: min(420px, 90vw);
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  box-shadow: 0 12px 30px rgb(16 24 40 / 14%);
+}
+
+.dialog::backdrop {
+  background: rgb(16 24 40 / 35%);
+}
+
+.dialog h2 {
+  margin: 0 0 6px;
+}
+
+.dialog .stack {
+  margin: 10px 0 0;
+}
+
+.dialog .category-list {
+  margin: 12px 0 4px;
+}
