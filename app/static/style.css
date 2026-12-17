@@ -37,6 +37,44 @@ body {
   margin: 0;
 }
 
+table.users {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.users th,
+table.users td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+table.users th {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+table.users .num {
+  text-align: right;
+}
+
+table.users .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+table.users .actions form {
+  margin: 0;
+}
+
+.admin-add {
+  max-width: 360px;
+}
+
 .auth {
   max-width: 400px;
   margin: 48px auto;

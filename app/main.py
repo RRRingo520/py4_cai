@@ -10,7 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 import app.models  # noqa: F401  registers the tables in Base.metadata
-from app import services
+from app import auth, services
 from app.auth import NotAuthenticated
 from app.config import COOKIE_SECURE, SECRET_KEY, SESSION_MAX_AGE, STATIC_DIR
 from app.db import Base, engine
@@ -25,6 +25,7 @@ async def lifespan(_: FastAPI):
     with Session(engine) as session:
         services.today(session)
         session.commit()
+        auth.ensure_admin(session)
     yield
 
 

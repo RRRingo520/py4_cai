@@ -69,6 +69,24 @@ How the cookie works:
   'session=eyJ1c2VyX2lkIjogMX0=.abcdef.ghijkl' http://127.0.0.1:8000/` answers
   `303` to `/login`, and the same cookie on `/api/habits` answers `401`.
 
+## Administrator
+
+- The administrator is created automatically on startup, only if the database
+  has no administrator yet, from `ADMIN_USERNAME` (default `admin`) and
+  `ADMIN_PASSWORD` (default `12345678`). The password is read only at that
+  moment: changing the variable later changes nothing.
+- The page `/admin/users` (only for `is_admin` users; a regular user gets 403,
+  a guest is sent to `/login`) shows the users with the number of their active
+  and all habits, which the database counts in one query
+  (`outerjoin` + `group_by` + `func.count(...).filter(...)`), and allows adding
+  a user and deleting a user with all their habits.
+- An administrator cannot be deleted, so the service always keeps at least one.
+- The role is the `users.is_admin` column; it is set only by the startup
+  administrator creation, there is no way to become an administrator through
+  the site.
+- There is no self-registration for the administrator; the default account
+  exists on Render too, because Render's disk resets and startup recreates it.
+
 ## Habit rules
 
 1. A habit can be checked in once per day and only for today.
@@ -116,10 +134,10 @@ Every `/api/...` request without a login answers `401`.
 | `app/models.py` | `User`, `Category`, `Habit`, `CheckIn`, `AppClock` |
 | `app/auth.py` | password hashing, session helpers, `current_user`, register |
 | `app/services.py` | queries, streak and status calculations, operations |
-| `app/routers/accounts.py` | `/login`, `/register`, `/logout` |
+| `app/routers/accounts.py` | `/login`, `/register`, `/logout`, `/admin/users` |
 | `app/routers/pages.py` | HTML pages and forms |
 | `app/routers/api.py` | JSON API |
-| `app/templates/` | Jinja2 templates |
+| `app/templates/` | Jinja2 templates (including `users.html`) |
 | `app/static/` | stylesheet |
 
 ## Running on your computer
@@ -145,6 +163,8 @@ Environment variables (all optional locally):
 
 - `SECRET_KEY` - signs the session cookie; without it a random key is made on
   every start, so local restarts log everybody out
+- `ADMIN_USERNAME` / `ADMIN_PASSWORD` - the administrator created on startup if
+  none exists; defaults `admin` / `12345678` (change them in production)
 - `COOKIE_SECURE` - `1` adds the `Secure` flag to the session cookie (HTTPS
   only); on Render it is on automatically, locally it is off because the site
   runs over HTTP
@@ -158,7 +178,8 @@ Environment variables (all optional locally):
 - Build command: `pip install -r requirements.txt`
 - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - Environment variables: `PYTHON_VERSION=3.13.0`, `SECRET_KEY` (set any long
-  random string in the Render dashboard so logins survive a restart);
+  random string in the Render dashboard so logins survive a restart),
+  `ADMIN_PASSWORD` (optional, the default `12345678` is used when unset);
   `COOKIE_SECURE` is on automatically on Render because the site is HTTPS
 - Known limitations:
   - The free instance sleeps after 15 minutes without requests; the first

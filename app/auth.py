@@ -5,13 +5,14 @@ into the session (see SessionMiddleware in main.py); the browser sends the
 cookie back with every request, and `current_user` turns it into a User.
 """
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
 from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import services
+from app.config import ADMIN_PASSWORD, ADMIN_USERNAME
 from app.db import get_db
 from app.models import User
 
@@ -48,6 +49,12 @@ def current_user(user: User | None = Depends(optional_user)) -> User:
     return user
 
 
+def admin_user(user: User = Depends(current_user)) -> User:
+    if not user.is_admin:
+        raise HTTPException(status_code=403, detail="Admins only")
+    return user
+
+
 def check_credentials(username: str, password: str) -> str | None:
     """Return a message for the user, or None when both values are acceptable."""
     if not 3 <= len(username.strip()) <= 30:
@@ -57,8 +64,14 @@ def check_credentials(username: str, password: str) -> str | None:
     return None
 
 
-def create_user(session: Session, username: str, password: str) -> User:
-    user = User(username=username.strip().lower(), password_hash=hasher.hash(password))
+def create_user(
+    session: Session, username: str, password: str, is_admin: bool = False
+) -> User:
+    user = User(
+        username=username.strip().lower(),
+        password_hash=hasher.hash(password),
+        is_admin=is_admin,
+    )
     services.add_default_habits(session, user)
     session.add(user)
     try:
@@ -74,3 +87,20 @@ def authenticate(session: Session, username: str, password: str) -> User | None:
     if user is not None and hasher.verify(password, user.password_hash):
         return user
     return None
+
+
+def delete_user(session: Session, user: User) -> None:
+    """Delete a user; habits, categories and check-ins go too (cascade)."""
+    session.delete(user)
+    session.commit()
+
+
+def ensure_admin(session: Session) -> None:
+    """On start: create the administrator from the environment if there is none."""
+    has_admin = session.scalar(select(User).where(User.is_admin).limit(1)) is not None
+    if not has_admin and ADMIN_PASSWORD:
+        try:
+            create_user(session, ADMIN_USERNAME, ADMIN_PASSWORD, is_admin=True)
+        except UsernameTaken:
+            # a regular user already has this name; leave it alone
+            session.rollback()

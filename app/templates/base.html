@@ -13,7 +13,8 @@
     <nav>
       <a class="link" href="/api/habits">JSON API</a>
       <a class="link" href="/docs">API docs</a>
-      <span class="muted">{{ user.username }}</span>
+      {% if user.is_admin %}<a class="link" href="/admin/users">Users</a>{% endif %}
+      <span class="muted">{{ user.username }}{% if user.is_admin %} (admin){% endif %}</span>
       <form method="post" action="/logout">
         <button class="button" type="submit">Log out</button>
       </form>

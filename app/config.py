@@ -23,6 +23,11 @@ COOKIE_SECURE = os.getenv("COOKIE_SECURE", "1" if os.getenv("RENDER") else "0") 
 STATIC_DIR = APP_DIR / "static"
 TEMPLATES_DIR = APP_DIR / "templates"
 
+# The first administrator is created on start from these variables, if the
+# database has no administrator yet. Without ADMIN_PASSWORD nobody is created.
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "12345678")
+
 DEFAULT_CATEGORIES = ("Health", "Learning")
 
 # name, goal in days, category, active, demo check-ins ending yesterday
