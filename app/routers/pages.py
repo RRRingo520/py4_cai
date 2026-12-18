@@ -8,7 +8,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app import services
-from app.auth import current_user
+from app.auth import admin_user, current_user
 from app.config import TEMPLATES_DIR
 from app.db import get_db
 from app.models import Category, Habit, User
@@ -243,7 +243,7 @@ def uncheck_habit(
 
 @router.post("/clock/next-day")
 def page_next_day(
-    user: User = Depends(current_user), session: Session = Depends(get_db)
+    admin: User = Depends(admin_user), session: Session = Depends(get_db)
 ) -> RedirectResponse:
     services.next_day(session)
     return RedirectResponse("/", status_code=303)
@@ -251,7 +251,7 @@ def page_next_day(
 
 @router.post("/clock/reset")
 def page_reset_clock(
-    user: User = Depends(current_user), session: Session = Depends(get_db)
+    admin: User = Depends(admin_user), session: Session = Depends(get_db)
 ) -> RedirectResponse:
     services.reset_clock(session)
     return RedirectResponse("/", status_code=303)

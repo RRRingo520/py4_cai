@@ -44,8 +44,11 @@
   check-in button, filters by status and category
 - JSON API with `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and meaningful status
   codes (200, 201, 204, 401, 404, 409, 422)
-- A demo clock: `Next day` moves the date the application treats as today.
-  `Reset` returns to the real date. This helper exists for the demonstration only
+- A demo clock for the administrator only: `Next day` moves the date the
+  application treats as today; `Reset` returns to the real date **and deletes
+  every check-in except the ones of the real today**. The buttons are hidden
+  from regular users and the clock routes answer 403 for them. The clock is a
+  helper for the demonstration only
 - The data survives a restart because it is stored in `habits.db`
 
 ## Accounts and API authentication
@@ -135,8 +138,8 @@ How the cookie works:
 | POST | `/api/categories` | 201; 409 when the name exists for this user |
 | DELETE | `/api/categories/{id}` | 204 |
 | GET | `/api/clock` | 200, the date treated as today |
-| POST | `/api/clock/next-day` | 200 |
-| POST | `/api/clock/reset` | 200 |
+| POST | `/api/clock/next-day` | 200; administrator only (403 otherwise) |
+| POST | `/api/clock/reset` | 200; administrator only; drops every check-in except today |
 
 A habit in a response contains the stored fields plus the computed ones:
 `status`, `week_start`, `week_target`, `week_check_ins`, `week_met`,

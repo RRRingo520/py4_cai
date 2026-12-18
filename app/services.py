@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from datetime import date, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -59,9 +59,16 @@ def next_day(session: Session) -> date:
 
 
 def reset_clock(session: Session) -> date:
-    """Put the demo clock back to the real date."""
+    """Put the demo clock back to the real date and drop the demo history.
+
+    Every check-in except the ones of the real today is removed: the other
+    records were made with the demo clock. Only an administrator can call this
+    (see the clock routes in routers/pages.py and routers/api.py).
+    """
+    real_today = date.today()
+    session.execute(delete(CheckIn).where(CheckIn.date != real_today))
     clock = get_clock(session)
-    clock.today = date.today()
+    clock.today = real_today
     session.commit()
     return clock.today
 

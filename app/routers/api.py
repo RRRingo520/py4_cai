@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import services
-from app.auth import current_user
+from app.auth import admin_user, current_user
 from app.db import get_db
 from app.models import Category, Habit, User
 
@@ -337,7 +337,7 @@ def api_get_clock(
 
 @router.post("/clock/next-day", response_model=ClockRead)
 def api_next_day(
-    user: User = Depends(current_user), session: Session = Depends(get_db)
+    admin: User = Depends(admin_user), session: Session = Depends(get_db)
 ) -> ClockRead:
     services.next_day(session)
     return clock_read(session)
@@ -345,7 +345,7 @@ def api_next_day(
 
 @router.post("/clock/reset", response_model=ClockRead)
 def api_reset_clock(
-    user: User = Depends(current_user), session: Session = Depends(get_db)
+    admin: User = Depends(admin_user), session: Session = Depends(get_db)
 ) -> ClockRead:
     services.reset_clock(session)
     return clock_read(session)
