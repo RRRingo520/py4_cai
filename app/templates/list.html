@@ -123,6 +123,8 @@
       {% endif %}
       <button class="button" type="button"
               data-dialog-open="edit-habit-{{ habit.id }}">Edit</button>
+      <button class="button" type="button"
+              data-dialog-open="stats-habit-{{ habit.id }}">Stats</button>
       <form method="post" action="/habits/{{ habit.id }}/toggle">
         <button class="button" type="submit">
           {{ "Deactivate" if habit.active else "Activate" }}
@@ -169,6 +171,50 @@
         <button class="button" type="button" data-dialog-close>Cancel</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="stats-habit-{{ habit.id }}" class="dialog dialog-wide">
+    <h2>{{ habit.name }} — weekly statistics</h2>
+    <p class="hint">
+      Week streak {{ view.week_streak }} · best {{ view.best_week_streak }} ·
+      bonus {{ view.bonus_weeks }} wk · {{ view.bonus_days }} d
+    </p>
+    <table class="week-stats">
+      <thead>
+        <tr>
+          <th>Week</th>
+          <th class="num">Done</th>
+          <th class="num">Target</th>
+          <th>Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for week in view.history %}
+        <tr class="{{ 'current' if week.current }}">
+          <td>
+            {{ week.week_start.strftime("%b %d") }} – {{ week.week_end.strftime("%b %d") }}
+            {% if week.current %}<span class="muted">(this week)</span>{% endif %}
+          </td>
+          <td class="num">{{ week.count }}</td>
+          <td class="num">{{ week.target }}</td>
+          <td>
+            {% if week.perfect %}
+            <span class="badge goalmet">Perfect</span>
+            {% elif week.extra > 0 %}
+            <span class="badge goalmet">Extra +{{ week.extra }}</span>
+            {% elif week.met %}
+            <span class="badge active">Met</span>
+            {% else %}
+            <span class="badge paused">Missed</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="card-actions">
+      <button class="button" type="button" data-dialog-close>Close</button>
+    </div>
   </dialog>
   {% endfor %}
 </div>

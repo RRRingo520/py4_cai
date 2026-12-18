@@ -33,7 +33,8 @@
   it can be checked in every week
 - Weekly statistics: progress ring for the current week, the seven days of the
   week, whether the target was met, extra check-ins, consecutive weeks that met
-  the target (streak), best streak, bonus weeks and bonus days
+  the target (streak), best streak, bonus weeks and bonus days; the **Stats**
+  button opens the last 8 weeks with done / target / result per week
 - Status: `0` paused, `1` in progress, `2` weekly goal met this week (it resets
   every Monday; there is no permanent "completed" state)
 - When a week is met with extra check-ins the ring becomes fully solid and gets
@@ -145,7 +146,9 @@ A habit in a response contains the stored fields plus the computed ones:
 `status`, `week_start`, `week_target`, `week_check_ins`, `week_met`,
 `week_extra`, `week_perfect`, `week_days`, `progress`, `week_streak`,
 `best_week_streak`, `bonus_weeks`, `bonus_days`, `total_check_ins`,
-`checked_today`, `category_name`.
+`checked_today`, `category_name`, and `weeks` (the last 8 weeks with
+`week_start`, `week_end`, `count`, `target`, `met`, `extra`, `perfect`,
+`current`).
 
 Every `/api/...` request without a login answers `401`.
 

@@ -29,6 +29,8 @@ DAY_LABELS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 RING_RADIUS = 26
 RING_CIRCUMFERENCE = 2 * math.pi * RING_RADIUS
 
+HISTORY_WEEKS = 8
+
 
 # --- the demo clock ---------------------------------------------------------
 
@@ -252,6 +254,26 @@ def habit_view(habit: Habit, check_ins: Iterable[date], today_date: date) -> dic
             }
         )
 
+    history: list[dict] = []
+    oldest = current_week - timedelta(days=7 * (HISTORY_WEEKS - 1))
+    for week in weeks:
+        if week < oldest:
+            continue
+        info = infos[week]
+        history.append(
+            {
+                "week_start": week,
+                "week_end": week + timedelta(days=6),
+                "count": info["count"],
+                "target": info["target"],
+                "met": info["met"],
+                "extra": info["extra"],
+                "perfect": info["perfect"],
+                "current": week == current_week,
+            }
+        )
+    history.reverse()  # newest first
+
     return {
         "habit": habit,
         "status": status,
@@ -271,6 +293,7 @@ def habit_view(habit: Habit, check_ins: Iterable[date], today_date: date) -> dic
         "bonus_days": bonus_days,
         "total_check_ins": len(dates),
         "checked_today": today_date in dates,
+        "history": history,
     }
 
 

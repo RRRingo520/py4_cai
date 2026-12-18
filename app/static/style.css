@@ -603,3 +603,37 @@ select:focus {
 .card-actions form {
   margin: 0;
 }
+
+.dialog-wide {
+  width: min(560px, 92vw);
+}
+
+table.week-stats {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 16px;
+}
+
+table.week-stats th,
+table.week-stats td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+table.week-stats th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+table.week-stats .num {
+  text-align: right;
+}
+
+table.week-stats tr.current td {
+  background: #f8fafc;
+  font-weight: 600;
+}

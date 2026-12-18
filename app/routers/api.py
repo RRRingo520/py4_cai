@@ -56,6 +56,17 @@ class HabitPatch(BaseModel):
     category_id: int | None = None
 
 
+class WeekRead(BaseModel):
+    week_start: date
+    week_end: date
+    count: int
+    target: int
+    met: bool
+    extra: int
+    perfect: bool
+    current: bool
+
+
 class HabitRead(BaseModel):
     """A habit together with the weekly values computed from its check-ins."""
 
@@ -83,6 +94,7 @@ class HabitRead(BaseModel):
     bonus_days: int
     total_check_ins: int
     checked_today: bool
+    weeks: list[WeekRead]
 
 
 class ClockRead(BaseModel):
@@ -116,6 +128,7 @@ def to_read(view: dict) -> HabitRead:
         bonus_days=view["bonus_days"],
         total_check_ins=view["total_check_ins"],
         checked_today=view["checked_today"],
+        weeks=[WeekRead(**week) for week in view["history"]],
     )
 
 
