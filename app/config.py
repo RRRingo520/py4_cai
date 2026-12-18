@@ -30,9 +30,10 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "12345678")
 
 DEFAULT_CATEGORIES = ("Health", "Learning")
 
-# name, goal in days, category, active, demo check-ins ending yesterday
+# name, weekly target (1-7), category, active
 DEFAULT_HABITS = (
-    ("Morning run", 30, "Health", True, 3),
-    ("Read 20 pages", 60, "Learning", True, 1),
-    ("Drink 2 litres of water", 21, "Health", False, 0),
+    ("Morning run", 3, "Health", True),
+    ("Read 20 pages", 4, "Learning", True),
+    ("Meditate", 7, "Health", True),
+    ("Drink 2 litres of water", 7, "Health", False),
 )

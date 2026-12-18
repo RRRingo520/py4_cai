@@ -16,9 +16,10 @@
   `app/models.py` (tables), `app/auth.py` (passwords and login),
   `app/services.py` (queries and calculations), `app/routers/` (accounts, pages,
   JSON API), `app/templates`, `app/static`
-- SQLite storage with four related tables: `users`, `habits`, `categories` and
-  `check_ins` (a deleted habit takes its check-ins with it; a deleted category
-  keeps its habits and leaves them uncategorised)
+- SQLite storage with related tables: `users`, `categories`, `habits`,
+  `habit_targets` and `check_ins` (a deleted habit takes its check-ins and
+  target history with it; a deleted category keeps its habits and leaves them
+  uncategorised)
 - Accounts: register, log in and log out; passwords are stored as Argon2 hashes
 - Every page needs a login; without one the browser is sent to `/login`
 - Every user sees and changes only their own habits and categories; another
@@ -26,16 +27,21 @@
 - A new user gets a default list of categories and habits that they can change
 - Errors are shown on the page: username already taken, wrong username or
   password, different passwords, invalid name or goal
-- A habit has a name, a goal in days and an active flag
-- Check in for today and undo the check-in of today
-- The current streak counts consecutive checked days ending today or yesterday;
-  the best streak and the total number of check-ins are kept and shown
-- When the streak reaches the goal the habit is completed: `completed_at` is set
-  and the habit is locked (no more check-ins, undo, edits or deactivation; it
-  can only be deleted); status is `0` paused, `1` in progress, `2` completed
-- A habit belongs to zero or one category; categories can be created and deleted
-- Jinja2 pages: habit cards with inline editing, progress bar and check-in
-  button, filters by status and category
+- A habit has a name, a **weekly target** (`goal`, 1-7 days per week), an active
+  flag and zero or one category
+- Check in for today and undo the check-in of today; a habit is never finished,
+  it can be checked in every week
+- Weekly statistics: progress ring for the current week, the seven days of the
+  week, whether the target was met, extra check-ins, consecutive weeks that met
+  the target (streak), best streak, bonus weeks and bonus days
+- Status: `0` paused, `1` in progress, `2` weekly goal met this week (it resets
+  every Monday; there is no permanent "completed" state)
+- When a week is met with extra check-ins the ring becomes fully solid and gets
+  hotter with every extra day; a perfect week (target 7, all 7 days) is golden
+- A streak is counted in **weeks**; the target of each past week is stored, so
+  changing the goal does not rewrite earlier weeks
+- Jinja2 pages: habit cards with a progress ring, week dots, inline editing,
+  check-in button, filters by status and category
 - JSON API with `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and meaningful status
   codes (200, 201, 204, 401, 404, 409, 422)
 - A demo clock: `Next day` moves the date the application treats as today.
@@ -89,25 +95,29 @@ How the cookie works:
 - There is no self-registration for the administrator; the default account
   exists on Render too, because Render's disk resets and startup recreates it.
 
-## Habit rules
+## Habit rules (weekly model)
 
-1. A habit can be checked in once per day and only for today.
-2. The streak is the number of consecutive checked days that ends today, or
-   yesterday when today is still unchecked.
-3. One missed day breaks the streak, but the best streak and the total number of
-   check-ins stay.
-4. The goal is a number of consecutive days; `progress = streak / goal`.
-5. An inactive habit cannot be checked in; its history is kept.
-6. Completion is stored in `habits.completed_at` (a date). It is set once the
-   streak reaches the goal, both after a check-in and after the goal is lowered
-   by an edit. The status is then `2` forever: it does not drop when days pass
-   or when the habit is paused. A completed habit is locked: check-in, undo,
-   editing (PUT/PATCH) and deactivation answer `409`, the page shows disabled
-   fields and only the Delete button. Otherwise `status` is `0` paused (not
-   active) or `1` in progress.
-7. A habit belongs to zero or one category. The response also contains
-   `category_name` and `completed_at`.
-8. Categories and habits of one user are private: ids of other users answer 404.
+1. A habit has a weekly target, `goal` from 1 to 7 (presets: once a week up to
+   every day). A week is Monday to Sunday.
+2. A habit can be checked in once per day and only for today. A paused habit
+   cannot be checked in; a paused week counts as a missed week.
+3. A week is **met** when its number of check-ins is at least the target that
+   was in force during that week.
+4. **Week streak**: number of consecutive met weeks. The current (unfinished)
+   week does not break the streak while it is still open; when it ends without
+   the target, the streak resets. `best_week_streak` keeps the longest run.
+5. **Target snapshot**: the target of every week is stored in `habit_targets`.
+   Changing the goal updates the current week (and the future) only; earlier
+   weeks keep their own target, so the past is not rewritten.
+6. **Bonus**: a week is a bonus week when it was met and had extra check-ins
+   (`count > target`). A **perfect week** is target 7 with all 7 days checked;
+   it also counts as a bonus week. Bonus weeks and bonus days accumulate over
+   time, need not be consecutive and are never reset.
+7. Status: `0` paused, `1` in progress, `2` weekly goal met this week. It is
+   derived from the current week and resets on Monday.
+8. Daily streaks of consecutive days are not counted: with a weekly target of
+   3 they would always be 1 (Mon/Wed/Fri), so the streak is measured in weeks.
+9. Categories and habits of one user are private: ids of other users answer 404.
 
 ## API
 
@@ -115,11 +125,11 @@ How the cookie works:
 |---|---|---|
 | GET | `/api/habits` | 200; `?status=0\|1\|2` and `?category_id=1` filter |
 | GET | `/api/habits/{id}` | 200; 404 when missing or another user's |
-| POST | `/api/habits` | 201, created habit |
+| POST | `/api/habits` | 201, created habit (`name`, `goal` 1-7, `active`, `category_id`) |
 | PUT | `/api/habits/{id}` | 200, replaced habit |
 | PATCH | `/api/habits/{id}` | 200, patched habit |
 | DELETE | `/api/habits/{id}` | 204 |
-| POST | `/api/habits/{id}/check-in` | 201; 409 when already checked or inactive |
+| POST | `/api/habits/{id}/check-in` | 201; 409 when already checked or paused |
 | DELETE | `/api/habits/{id}/check-in` | 204; 404 when there was no check-in |
 | GET | `/api/categories` | 200 with `habit_count` |
 | POST | `/api/categories` | 201; 409 when the name exists for this user |
@@ -128,6 +138,12 @@ How the cookie works:
 | POST | `/api/clock/next-day` | 200 |
 | POST | `/api/clock/reset` | 200 |
 
+A habit in a response contains the stored fields plus the computed ones:
+`status`, `week_start`, `week_target`, `week_check_ins`, `week_met`,
+`week_extra`, `week_perfect`, `week_days`, `progress`, `week_streak`,
+`best_week_streak`, `bonus_weeks`, `bonus_days`, `total_check_ins`,
+`checked_today`, `category_name`.
+
 Every `/api/...` request without a login answers `401`.
 
 ## Project structure
@@ -135,16 +151,16 @@ Every `/api/...` request without a login answers `401`.
 | File | What is inside |
 |---|---|
 | `app/main.py` | application, lifespan, session middleware, error handlers, routers |
-| `app/config.py` | database URL, `SECRET_KEY`, default categories and habits |
+| `app/config.py` | database URL, `SECRET_KEY`, admin, default categories and habits |
 | `app/db.py` | engine, `Base`, `get_db`, `utcnow` |
-| `app/models.py` | `User`, `Category`, `Habit`, `CheckIn`, `AppClock` |
+| `app/models.py` | `User`, `Category`, `Habit`, `HabitTarget`, `CheckIn`, `AppClock` |
 | `app/auth.py` | password hashing, session helpers, `current_user`, register |
-| `app/services.py` | queries, streak and status calculations, operations |
+| `app/services.py` | weekly calculations, queries, operations |
 | `app/routers/accounts.py` | `/login`, `/register`, `/logout`, `/admin/users` |
 | `app/routers/pages.py` | HTML pages and forms |
 | `app/routers/api.py` | JSON API |
 | `app/templates/` | Jinja2 templates (including `users.html`) |
-| `app/static/` | stylesheet |
+| `app/static/` | stylesheet and the dialog helper script |
 
 ## Running on your computer
 
@@ -162,8 +178,9 @@ at once.
 
 The database file `habits.db` is created in the project root on the first start.
 After a change in `models.py` delete the old file; `create_all` does not change
-existing tables. This step added the `users` table and `user_id` columns, so an
-old `habits.db` must be deleted once, including on Render after the new deploy.
+existing tables. This step replaced the daily model with the weekly one (new
+table `habit_targets`, no `completed_at`), so an old `habits.db` must be deleted
+once, including on Render after the new deploy.
 
 Environment variables (all optional locally):
 

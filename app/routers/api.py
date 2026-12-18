@@ -30,10 +30,10 @@ class CategoryRead(BaseModel):
 
 
 class HabitCreate(BaseModel):
-    """Fields required to create a habit."""
+    """Fields required to create a habit; goal is the weekly target (1-7)."""
 
     name: str = Field(min_length=1, max_length=100)
-    goal: int = Field(default=30, ge=1, le=365)
+    goal: int = Field(default=7, ge=1, le=7)
     active: bool = True
     category_id: int | None = None
 
@@ -42,7 +42,7 @@ class HabitReplace(BaseModel):
     """Every editable field, used by PUT."""
 
     name: str = Field(min_length=1, max_length=100)
-    goal: int = Field(ge=1, le=365)
+    goal: int = Field(ge=1, le=7)
     active: bool = True
     category_id: int | None = None
 
@@ -51,29 +51,38 @@ class HabitPatch(BaseModel):
     """Only the fields that should change, used by PATCH."""
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    goal: int | None = Field(default=None, ge=1, le=365)
+    goal: int | None = Field(default=None, ge=1, le=7)
     active: bool | None = None
     category_id: int | None = None
 
 
 class HabitRead(BaseModel):
-    """A habit together with the values computed from its check-ins."""
+    """A habit together with the weekly values computed from its check-ins."""
 
     id: int
     name: str
-    goal: int
+    goal: int = Field(description="Weekly target, 1-7 days")
     active: bool
     created_at: datetime
     category_id: int | None
     category_name: str | None
-    completed_at: date | None
-    streak: int
-    best_streak: int
+    status: int = Field(
+        description="0 paused, 1 in progress, 2 weekly goal met this week"
+    )
+    week_start: date
+    week_target: int
+    week_check_ins: int
+    week_met: bool
+    week_extra: int
+    week_perfect: bool
+    week_days: list[bool]
+    progress: int
+    week_streak: int
+    best_week_streak: int
+    bonus_weeks: int
+    bonus_days: int
     total_check_ins: int
     checked_today: bool
-    achieved: bool
-    status: int = Field(description="0 paused, 1 in progress, 2 completed")
-    progress: int
 
 
 class ClockRead(BaseModel):
@@ -92,14 +101,21 @@ def to_read(view: dict) -> HabitRead:
         created_at=habit.created_at,
         category_id=habit.category_id,
         category_name=habit.category.name if habit.category else None,
-        completed_at=habit.completed_at,
-        streak=view["streak"],
-        best_streak=view["best_streak"],
+        status=view["status"],
+        week_start=view["week_start"],
+        week_target=view["week_target"],
+        week_check_ins=view["week_check_ins"],
+        week_met=view["week_met"],
+        week_extra=view["week_extra"],
+        week_perfect=view["week_perfect"],
+        week_days=[day["done"] for day in view["week_days"]],
+        progress=view["progress"],
+        week_streak=view["week_streak"],
+        best_week_streak=view["best_week_streak"],
+        bonus_weeks=view["bonus_weeks"],
+        bonus_days=view["bonus_days"],
         total_check_ins=view["total_check_ins"],
         checked_today=view["checked_today"],
-        achieved=view["achieved"],
-        status=view["status"],
-        progress=view["progress"],
     )
 
 
@@ -127,9 +143,7 @@ def check_category_exists(
         raise HTTPException(status_code=422, detail="Category does not exist")
 
 
-def habit_read(
-    session: Session, user: User, habit_id: int
-) -> HabitRead:
+def habit_read(session: Session, user: User, habit_id: int) -> HabitRead:
     habit = services.get_habit_or_404(session, user, habit_id)
     return to_read(
         services.habit_view(
@@ -176,7 +190,7 @@ def api_list_habits(
         default=None,
         ge=0,
         le=2,
-        description="0 paused, 1 in progress, 2 completed",
+        description="0 paused, 1 in progress, 2 weekly goal met this week",
     ),
     category_id: int | None = Query(default=None, description="Filter by category"),
     user: User = Depends(current_user),
@@ -230,14 +244,14 @@ def api_replace_habit(
     session: Session = Depends(get_db),
 ) -> HabitRead:
     habit = services.get_habit_or_404(session, user, habit_id)
-    if habit.completed_at is not None:
-        raise HTTPException(status_code=409, detail="Habit is completed and cannot be changed")
     check_category_exists(session, user, payload.category_id)
+    old_goal = habit.goal
     habit.name = payload.name.strip()
     habit.goal = payload.goal
     habit.active = payload.active
     habit.category_id = payload.category_id
-    services.complete_if_reached(session, habit, services.today(session))
+    if habit.goal != old_goal:
+        services.set_week_target(session, habit, habit.goal)
     session.commit()
     return to_read(
         services.habit_view(
@@ -254,18 +268,16 @@ def api_patch_habit(
     session: Session = Depends(get_db),
 ) -> HabitRead:
     habit = services.get_habit_or_404(session, user, habit_id)
-    if habit.completed_at is not None:
-        raise HTTPException(status_code=409, detail="Habit is completed and cannot be changed")
     if payload.category_id is not None:
         check_category_exists(session, user, payload.category_id)
         habit.category_id = payload.category_id
     if payload.name is not None:
         habit.name = payload.name.strip()
-    if payload.goal is not None:
+    if payload.goal is not None and payload.goal != habit.goal:
         habit.goal = payload.goal
+        services.set_week_target(session, habit, habit.goal)
     if payload.active is not None:
         habit.active = payload.active
-    services.complete_if_reached(session, habit, services.today(session))
     session.commit()
     return to_read(
         services.habit_view(
@@ -292,8 +304,6 @@ def api_check_in(
     session: Session = Depends(get_db),
 ) -> HabitRead:
     habit = services.get_habit_or_404(session, user, habit_id)
-    if habit.completed_at is not None:
-        raise HTTPException(status_code=409, detail="Habit is already completed")
     if not habit.active:
         raise HTTPException(status_code=409, detail="Habit is not active")
     today_date = services.today(session)
@@ -313,8 +323,6 @@ def api_remove_check_in(
     session: Session = Depends(get_db),
 ) -> Response:
     habit = services.get_habit_or_404(session, user, habit_id)
-    if habit.completed_at is not None:
-        raise HTTPException(status_code=409, detail="Habit is completed and cannot be changed")
     if not services.remove_check_in(session, habit, services.today(session)):
         raise HTTPException(status_code=404, detail="No check-in for today")
     return Response(status_code=204)

@@ -33,10 +33,20 @@
   </div>
 </div>
 
+{% set goal_labels = {
+  1: "Once a week",
+  2: "Twice a week",
+  3: "3 times a week",
+  4: "4 days a week",
+  5: "5 days a week",
+  6: "6 days a week",
+  7: "Every day"
+} %}
+
 <div class="filters">
   <a class="chip {{ 'current' if not status_filter and not show_all }}" href="/">Active</a>
+  <a class="chip {{ 'current' if status_filter == '2' }}" href="/?status=2">Goal met</a>
   <a class="chip {{ 'current' if status_filter == '1' }}" href="/?status=1">In progress</a>
-  <a class="chip {{ 'current' if status_filter == '2' }}" href="/?status=2">Completed</a>
   <a class="chip {{ 'current' if status_filter == '0' }}" href="/?status=0">Paused</a>
   <a class="chip {{ 'current' if show_all and not status_filter }}" href="/?show=all">All</a>
   <span class="filter-sep"></span>
@@ -60,12 +70,24 @@
         method="post" action="/habits/{{ habit.id }}/update">
     <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true">Save</button>
     <div class="card-top">
+      <span class="ring {{ view.ring_class }}">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="ring-bg" cx="32" cy="32" r="26"></circle>
+          <circle class="ring-fill" cx="32" cy="32" r="26"
+                  style="stroke-dasharray: 163.36; stroke-dashoffset: {{ view.ring_offset }}"></circle>
+        </svg>
+        <span class="ring-text">{{ view.week_check_ins }}/{{ view.week_target }}</span>
+      </span>
       <input class="input-name" type="text" name="name" maxlength="100"
-             value="{{ habit.name }}" required {% if view.completed %}disabled{% endif %}>
-      <input class="input-goal" type="number" name="goal" min="1" max="365"
-             value="{{ habit.goal }}" title="Goal in days" required {% if view.completed %}disabled{% endif %}>
-      <select class="input-category" name="category_id" title="Category"
-              {% if view.completed %}disabled{% endif %}>
+             value="{{ habit.name }}" required>
+      <select class="input-goal" name="goal" title="Weekly target">
+        {% for number in range(1, 8) %}
+        <option value="{{ number }}" {% if habit.goal == number %}selected{% endif %}>
+          {{ goal_labels[number] }}
+        </option>
+        {% endfor %}
+      </select>
+      <select class="input-category" name="category_id" title="Category">
         <option value="">Uncategorised</option>
         {% for item in categories %}
         <option value="{{ item.category.id }}"
@@ -74,26 +96,30 @@
         </option>
         {% endfor %}
       </select>
-      <span class="badge {{ ['paused', 'active', 'completed'][view.status] }}">
-        {{ ["Paused", "In progress", "Completed"][view.status] }}
+      <span class="badge {{ ['paused', 'active', 'goalmet'][view.status] }}">
+        {{ ["Paused", "In progress", "Goal met"][view.status] }}
+      </span>
+    </div>
+
+    <div class="week-row">
+      {% for day in view.week_days %}
+      <span class="day {{ 'done' if day.done }} {{ 'today' if day.today }}"
+            title="{{ day.date.isoformat() }}">{{ day.label[0] }}</span>
+      {% endfor %}
+      <span class="muted">
+        this week {{ view.week_check_ins }}/{{ view.week_target }}
+        {% if view.week_perfect %} · Perfect week{% elif view.week_extra %} · +{{ view.week_extra }} extra{% endif %}
       </span>
     </div>
 
     <div class="card-stats">
-      <span class="streak">{{ view.streak }}<span class="muted"> / {{ habit.goal }} days</span></span>
-      <span class="bar"><span class="fill" style="width: {{ view.progress }}%"></span></span>
-      <span class="muted">best {{ view.best_streak }} · total {{ view.total_check_ins }}</span>
-      {% if view.completed %}
-      <span class="muted">· completed {{ habit.completed_at.isoformat() }}</span>
-      {% endif %}
+      <span class="streak">{{ view.week_streak }}<span class="muted"> week streak</span></span>
+      <span class="muted">best {{ view.best_week_streak }}</span>
+      <span class="muted">bonus {{ view.bonus_weeks }} wk · {{ view.bonus_days }} d</span>
+      <span class="muted">total {{ view.total_check_ins }}</span>
     </div>
 
     <div class="card-actions">
-      {% if view.completed %}
-      <button class="button danger" type="submit"
-              formaction="/habits/{{ habit.id }}/delete"
-              onclick="return confirm('Delete this habit and all its check-ins?');">Delete</button>
-      {% else %}
       {% if view.checked_today %}
       <button class="button done" type="submit"
               formaction="/habits/{{ habit.id }}/uncheck">Undo today</button>
@@ -110,7 +136,6 @@
               formaction="/habits/{{ habit.id }}/delete"
               onclick="return confirm('Delete this habit and all its check-ins?');">Delete</button>
       <button class="button" type="submit">Save</button>
-      {% endif %}
     </div>
   </form>
   {% endfor %}
@@ -125,8 +150,12 @@
     <label>Name
       <input name="name" type="text" maxlength="100" required autofocus>
     </label>
-    <label>Goal (days)
-      <input name="goal" type="number" min="1" max="365" value="30" required>
+    <label>Weekly target
+      <select name="goal">
+        {% for number in range(1, 8) %}
+        <option value="{{ number }}" {% if number == 7 %}selected{% endif %}>{{ goal_labels[number] }}</option>
+        {% endfor %}
+      </select>
     </label>
     <label>Category
       <select name="category_id">

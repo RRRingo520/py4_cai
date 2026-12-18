@@ -273,8 +273,7 @@ select:focus {
 }
 
 .input-goal {
-  width: 84px;
-  text-align: right;
+  width: 158px;
 }
 
 .card.inactive .input-name,
@@ -371,7 +370,7 @@ select:focus {
   color: #166534;
 }
 
-.badge.completed {
+.badge.goalmet {
   background: #fff4d6;
   color: #8a5b00;
 }
@@ -472,3 +471,114 @@ select:focus {
   white-space: nowrap;
 }
 
+
+.ring {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+}
+
+.ring svg {
+  width: 58px;
+  height: 58px;
+  transform: rotate(-90deg);
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 7;
+}
+
+.ring-bg {
+  stroke: #eef1f5;
+}
+
+.ring-fill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+
+.ring-text {
+  position: absolute;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.ring.met .ring-fill {
+  stroke: #157f3b;
+}
+
+.ring.met .ring-text {
+  color: #157f3b;
+}
+
+.ring.extra-1 .ring-fill {
+  stroke: #f59e0b;
+}
+
+.ring.extra-2 .ring-fill {
+  stroke: #f97316;
+}
+
+.ring.extra-3 .ring-fill {
+  stroke: #ef4444;
+}
+
+.ring.extra-4 .ring-fill {
+  stroke: #b91c1c;
+}
+
+.ring.extra-2 .ring-text,
+.ring.extra-3 .ring-text,
+.ring.extra-4 .ring-text {
+  color: #b45309;
+}
+
+.ring.perfect .ring-fill {
+  stroke: #eab308;
+}
+
+.ring.perfect .ring-text {
+  color: #a16207;
+}
+
+.ring.paused .ring-fill {
+  stroke: #cbd5e1;
+}
+
+.week-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  font-size: 0.82rem;
+}
+
+.week-row .day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 0.66rem;
+  color: var(--muted);
+}
+
+.week-row .day.done {
+  background: #e7f7ec;
+  border-color: #bfe6cc;
+  color: #166534;
+  font-weight: 700;
+}
+
+.week-row .day.today {
+  box-shadow: 0 0 0 2px rgb(37 99 235 / 25%);
+}

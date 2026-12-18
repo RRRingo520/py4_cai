@@ -49,14 +49,14 @@ class Category(Base):
 
 
 class Habit(Base):
-    """A habit tracked by the service."""
+    """A habit tracked by the service. goal is the weekly target, 1-7 days."""
 
     __tablename__ = "habits"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    goal: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    goal: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
     active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, comment="0 paused, 1 running"
     )
@@ -64,8 +64,6 @@ class Habit(Base):
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    # set once the streak reaches the goal; a completed habit is locked
-    completed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     user: Mapped[User] = relationship(back_populates="habits")
     category: Mapped["Category | None"] = relationship(back_populates="habits")
@@ -74,6 +72,29 @@ class Habit(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    # the weekly target as it was in each week; a later change of the goal only
+    # affects the current week, the earlier weeks keep their own target
+    targets: Mapped[list["HabitTarget"]] = relationship(
+        back_populates="habit",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class HabitTarget(Base):
+    """The weekly target of one habit during one week (Monday date)."""
+
+    __tablename__ = "habit_targets"
+    __table_args__ = (UniqueConstraint("habit_id", "week_start"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    habit_id: Mapped[int] = mapped_column(
+        ForeignKey("habits.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    week_start: Mapped[date] = mapped_column(Date, nullable=False)
+    target: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    habit: Mapped[Habit] = relationship(back_populates="targets")
 
 
 class CheckIn(Base):

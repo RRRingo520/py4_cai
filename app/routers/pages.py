@@ -25,7 +25,7 @@ def parse_habit_form(
         days = int(goal)
     except (TypeError, ValueError):
         return None
-    if not clean_name or len(clean_name) > 100 or not 1 <= days <= 365:
+    if not clean_name or len(clean_name) > 100 or not 1 <= days <= 7:
         return None
     category_raw = category_raw.strip()
     if not category_raw:
@@ -158,7 +158,7 @@ def create_habit(
         parsed[2] is not None
         and services.find_category(session, user, parsed[2]) is None
     ):
-        error = "The name must not be empty, the goal must be 1 to 365 days."
+        error = "The name must not be empty and the goal must be 1 to 7 days."
         return render_list(
             request, user, session, show_all=False, error=error, status_code=422
         )
@@ -178,19 +178,19 @@ def update_habit(
     session: Session = Depends(get_db),
 ) -> HTMLResponse:
     habit = services.get_habit_or_404(session, user, habit_id)
-    if habit.completed_at is not None:
-        raise HTTPException(status_code=409, detail="Habit is completed and cannot be changed")
     parsed = parse_habit_form(name, goal, category_id)
     if parsed is None or (
         parsed[2] is not None
         and services.find_category(session, user, parsed[2]) is None
     ):
-        error = "The name must not be empty, the goal must be 1 to 365 days."
+        error = "The name must not be empty and the goal must be 1 to 7 days."
         return render_list(
             request, user, session, show_all=True, error=error, status_code=422
         )
+    old_goal = habit.goal
     habit.name, habit.goal, habit.category_id = parsed
-    services.complete_if_reached(session, habit, services.today(session))
+    if habit.goal != old_goal:
+        services.set_week_target(session, habit, habit.goal)
     session.commit()
     return RedirectResponse("/", status_code=303)
 
@@ -202,8 +202,6 @@ def toggle_habit(
     session: Session = Depends(get_db),
 ) -> RedirectResponse:
     habit = services.get_habit_or_404(session, user, habit_id)
-    if habit.completed_at is not None:
-        raise HTTPException(status_code=409, detail="Habit is completed and cannot be changed")
     habit.active = not habit.active
     session.commit()
     return RedirectResponse("/", status_code=303)
@@ -227,8 +225,6 @@ def check_in_habit(
     session: Session = Depends(get_db),
 ) -> RedirectResponse:
     habit = services.get_habit_or_404(session, user, habit_id)
-    if habit.completed_at is not None:
-        raise HTTPException(status_code=409, detail="Habit is already completed")
     if habit.active:
         services.check_in(session, habit, services.today(session))
     return RedirectResponse("/", status_code=303)
@@ -241,8 +237,6 @@ def uncheck_habit(
     session: Session = Depends(get_db),
 ) -> RedirectResponse:
     habit = services.get_habit_or_404(session, user, habit_id)
-    if habit.completed_at is not None:
-        raise HTTPException(status_code=409, detail="Habit is completed and cannot be changed")
     services.remove_check_in(session, habit, services.today(session))
     return RedirectResponse("/", status_code=303)
 
