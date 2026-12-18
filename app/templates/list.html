@@ -66,9 +66,7 @@
 <div class="cards">
   {% for view in views %}
   {% set habit = view.habit %}
-  <form class="card {{ '' if habit.active else 'inactive' }}"
-        method="post" action="/habits/{{ habit.id }}/update">
-    <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true">Save</button>
+  <div class="card {{ '' if habit.active else 'inactive' }}">
     <div class="card-top">
       <span class="ring {{ view.ring_class }}">
         <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -78,24 +76,15 @@
         </svg>
         <span class="ring-text">{{ view.week_check_ins }}/{{ view.week_target }}</span>
       </span>
-      <input class="input-name" type="text" name="name" maxlength="100"
-             value="{{ habit.name }}" required>
-      <select class="input-goal" name="goal" title="Weekly target">
-        {% for number in range(1, 8) %}
-        <option value="{{ number }}" {% if habit.goal == number %}selected{% endif %}>
-          {{ goal_labels[number] }}
-        </option>
-        {% endfor %}
-      </select>
-      <select class="input-category" name="category_id" title="Category">
-        <option value="">Uncategorised</option>
-        {% for item in categories %}
-        <option value="{{ item.category.id }}"
-                {% if habit.category_id == item.category.id %}selected{% endif %}>
-          {{ item.category.name }}
-        </option>
-        {% endfor %}
-      </select>
+
+      <div class="habit-title">
+        <strong>{{ habit.name }}</strong>
+        <span class="muted">
+          {{ goal_labels[habit.goal] }} ·
+          {{ habit.category.name if habit.category else "Uncategorised" }}
+        </span>
+      </div>
+
       <span class="badge {{ ['paused', 'active', 'goalmet'][view.status] }}">
         {{ ["Paused", "In progress", "Goal met"][view.status] }}
       </span>
@@ -121,23 +110,64 @@
 
     <div class="card-actions">
       {% if view.checked_today %}
-      <button class="button done" type="submit"
-              formaction="/habits/{{ habit.id }}/uncheck">Undo today</button>
+      <form method="post" action="/habits/{{ habit.id }}/uncheck">
+        <button class="button done" type="submit">Undo today</button>
+      </form>
       {% else %}
-      <button class="button primary" type="submit"
-              formaction="/habits/{{ habit.id }}/check-in"
-              {% if not habit.active %}disabled{% endif %}>Check in</button>
+      <form method="post" action="/habits/{{ habit.id }}/check-in">
+        <button class="button primary" type="submit"
+                {% if not habit.active %}disabled{% endif %}>Check in</button>
+      </form>
       {% endif %}
-      <button class="button" type="submit"
-              formaction="/habits/{{ habit.id }}/toggle">
-        {{ "Deactivate" if habit.active else "Activate" }}
-      </button>
-      <button class="button danger" type="submit"
-              formaction="/habits/{{ habit.id }}/delete"
-              onclick="return confirm('Delete this habit and all its check-ins?');">Delete</button>
-      <button class="button" type="submit">Save</button>
+      <button class="button" type="button"
+              data-dialog-open="edit-habit-{{ habit.id }}">Edit</button>
+      <form method="post" action="/habits/{{ habit.id }}/toggle">
+        <button class="button" type="submit">
+          {{ "Deactivate" if habit.active else "Activate" }}
+        </button>
+      </form>
+      <form method="post" action="/habits/{{ habit.id }}/delete"
+            onsubmit="return confirm('Delete this habit and all its check-ins?');">
+        <button class="button danger" type="submit">Delete</button>
+      </form>
     </div>
-  </form>
+  </div>
+
+  <dialog id="edit-habit-{{ habit.id }}" class="dialog">
+    <form method="post" action="/habits/{{ habit.id }}/update" class="stack">
+      <h2>Edit habit</h2>
+      <label>Name
+        <input name="name" type="text" maxlength="100" value="{{ habit.name }}" required>
+      </label>
+      <label>Weekly target
+        <select name="goal">
+          {% for number in range(1, 8) %}
+          <option value="{{ number }}" {% if habit.goal == number %}selected{% endif %}>
+            {{ goal_labels[number] }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Category
+        <select name="category_id">
+          <option value="">Uncategorised</option>
+          {% for item in categories %}
+          <option value="{{ item.category.id }}"
+                  {% if habit.category_id == item.category.id %}selected{% endif %}>
+            {{ item.category.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if habit.goal != 7 and view.week_check_ins > 0 %}
+      <p class="hint">Changing the target only applies to this week; earlier weeks keep their target.</p>
+      {% endif %}
+      <div class="card-actions">
+        <button class="button primary" type="submit">Save</button>
+        <button class="button" type="button" data-dialog-close>Cancel</button>
+      </div>
+    </form>
+  </dialog>
   {% endfor %}
 </div>
 {% else %}
