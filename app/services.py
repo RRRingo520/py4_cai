@@ -256,8 +256,12 @@ def habit_view(habit: Habit, check_ins: Iterable[date], today_date: date) -> dic
 
     history: list[dict] = []
     oldest = current_week - timedelta(days=7 * (HISTORY_WEEKS - 1))
+    # the statistics start at the week of the first check-in: weeks before it
+    # were never used and must not look like missed weeks
+    first_check_week = min((week_start(day) for day in dates), default=None)
+    history_start = max(first_check_week or current_week, oldest)
     for week in weeks:
-        if week < oldest:
+        if week < history_start:
             continue
         info = infos[week]
         history.append(

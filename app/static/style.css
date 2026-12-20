@@ -370,6 +370,11 @@ select:focus {
   color: #166534;
 }
 
+.badge.pending {
+  background: #eef2ff;
+  color: #3730a3;
+}
+
 .badge.goalmet {
   background: #fff4d6;
   color: #8a5b00;

@@ -204,6 +204,10 @@
             <span class="badge goalmet">Extra +{{ week.extra }}</span>
             {% elif week.met %}
             <span class="badge active">Met</span>
+            {% elif week.current and habit.active %}
+            <span class="badge pending">In progress</span>
+            {% elif week.current %}
+            <span class="badge paused">Paused</span>
             {% else %}
             <span class="badge paused">Missed</span>
             {% endif %}
