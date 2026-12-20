@@ -5,7 +5,7 @@
 **Author:** Cai Can
 **Instructor:** Kiryl Atrokhau
 **Topic:** Habits
-**Level:** satisfactory
+**Level:** excellent
 **Application:** https://py4-cai-habit.onrender.com
 **Repository:** https://github.com/RRRingo520/py4_cai
 
@@ -47,6 +47,8 @@
   check-in button, filters by status and category
 - JSON API with `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and meaningful status
   codes (200, 201, 204, 401, 404, 409, 422)
+- Automated tests: `pytest` runs 25 tests on a temporary SQLite database; the
+  working `habits.db` is never touched
 - A demo clock for the administrator only: `Next day` moves the date the
   application treats as today; `Reset` returns to the real date **and deletes
   every check-in except the ones of the real today**. The buttons are hidden
@@ -169,6 +171,26 @@ Every `/api/...` request without a login answers `401`.
 | `app/routers/api.py` | JSON API |
 | `app/templates/` | Jinja2 templates (including `users.html`) |
 | `app/static/` | stylesheet and the dialog helper script |
+| `tests/` | pytest tests: `conftest.py`, `helpers.py`, `test_api.py`, `test_pages.py` |
+
+## Tests
+
+```bash
+pip install -r requirements.txt
+pytest
+```
+
+The test suite uses its own temporary SQLite database: `tests/conftest.py`
+points `DATABASE_URL` at a file in a temporary folder before the app is
+imported, and every test works on an empty database with the demo clock fixed
+to a Monday. The working `habits.db` is never touched.
+
+Covered: registration and login, duplicate username, wrong password, logout,
+401 for the API without a login, 303 for pages without a login, create, read,
+update (PUT and PATCH), delete, 404, 422, 409, another user's records answer
+404, check-in and undo, weekly streak, extra check-ins and bonus weeks, a goal
+change recomputing the current week, the administrator pages, the admin-only
+demo clock and the categories API.
 
 ## Running on your computer
 
