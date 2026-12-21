@@ -17,9 +17,9 @@
   `app/services.py` (queries and calculations), `app/routers/` (accounts, pages,
   JSON API), `app/templates`, `app/static`
 - SQLite storage with related tables: `users`, `categories`, `habits`,
-  `habit_targets` and `check_ins` (a deleted habit takes its check-ins and
-  target history with it; a deleted category keeps its habits and leaves them
-  uncategorised)
+  `habit_targets`, `check_ins` and `app_clock` (a deleted habit takes its
+  check-ins and target history with it; a deleted category keeps its habits and
+  leaves them uncategorised)
 - Accounts: register, log in and log out; passwords are stored as Argon2 hashes
 - Every page needs a login; without one the browser is sent to `/login`
 - Every user sees and changes only their own habits and categories; another
@@ -43,17 +43,21 @@
   hotter with every extra day; a perfect week (target 7, all 7 days) is golden
 - A streak is counted in **weeks**; the target of each past week is stored, so
   changing the goal does not rewrite earlier weeks
-- Jinja2 pages: habit cards with a progress ring, week dots, inline editing,
-  check-in button, filters by status and category
+- Jinja2 pages: habit cards with a progress ring, week dots, check-in button,
+  filters by status and category, a **New habit** dialog, an **Edit** dialog
+  (name, weekly target, category), a **Stats** dialog and a **Categories**
+  dialog (create and delete categories)
 - JSON API with `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and meaningful status
   codes (200, 201, 204, 401, 404, 409, 422)
 - Automated tests: `pytest` runs 25 tests on a temporary SQLite database; the
   working `habits.db` is never touched
 - A demo clock for the administrator only: `Next day` moves the date the
   application treats as today; `Reset` returns to the real date **and deletes
-  every check-in except the ones of the real today**. The buttons are hidden
-  from regular users and the clock routes answer 403 for them. The clock is a
-  helper for the demonstration only
+  every check-in except the ones of the real today, for all users** (the clock
+  is shared). The buttons are hidden from regular users and the clock routes
+  answer 403 for them. The clock is a helper for the demonstration only
+- API documentation at `/docs` (Swagger UI), where a logged-in browser can try
+  every request
 - The data survives a restart because it is stored in `habits.db`
 
 ## Accounts and API authentication
@@ -204,13 +208,15 @@ uvicorn app.main:app --reload
 
 Open http://127.0.0.1:8000/ ; it sends you to `/login`. Register an account
 (username 3-30 characters, password at least 8 characters) and you are logged in
-at once.
+at once. The API documentation is at http://127.0.0.1:8000/docs ; the
+administrator account is `admin` / `12345678` by default (see below).
 
 The database file `habits.db` is created in the project root on the first start.
 After a change in `models.py` delete the old file; `create_all` does not change
-existing tables. This step replaced the daily model with the weekly one (new
-table `habit_targets`, no `completed_at`), so an old `habits.db` must be deleted
-once, including on Render after the new deploy.
+existing tables. The weekly model added the `habit_targets` table, so an old
+`habits.db` from an earlier version must be deleted once (also true on Render
+after a deploy with new tables). Python 3.11 or newer is required (tested with
+3.13).
 
 Environment variables (all optional locally):
 
@@ -227,6 +233,7 @@ Environment variables (all optional locally):
 ## Deployment
 
 - Hosting: Render (free plan), a Web Service connected to this GitHub repository
+- Address: https://py4-cai-habit.onrender.com/ (also `/docs` and `/api/...`)
 - Branch: `main`
 - Build command: `pip install -r requirements.txt`
 - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
