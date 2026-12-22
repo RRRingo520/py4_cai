@@ -72,9 +72,10 @@ def create_user(
         password_hash=hasher.hash(password),
         is_admin=is_admin,
     )
+    services.add_default_categories(user)
     if is_admin:
-        # only the demonstration administrator gets the default categories and
-        # habits; a regular user starts with an empty list
+        # only the demonstration administrator gets the default habits; a
+        # regular user starts with an empty habit list
         services.add_default_habits(session, user)
     session.add(user)
     try:

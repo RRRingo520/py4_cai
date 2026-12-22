@@ -25,7 +25,8 @@
 - Every user sees and changes only their own habits and categories; another
   user's record answers 404
 - The administrator gets a default list of categories and habits for the
-  demonstration; a new user starts with an empty list and creates their own
+  demonstration; a new user gets the default categories (Health, Learning) but
+  starts with an empty habit list and creates their own habits
 - Errors are shown on the page: username already taken, wrong username or
   password, different passwords, invalid name or goal
 - A habit has a name, a **weekly target** (`goal`, 1-7 days per week), an active

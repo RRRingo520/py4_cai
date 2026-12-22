@@ -19,6 +19,10 @@ def test_register_logs_in_with_an_empty_habit_list(client):
     assert response.status_code == 200
     assert response.json() == []
 
+    categories = client.get("/api/categories").json()
+    names = {category["name"] for category in categories}
+    assert {"Health", "Learning"} <= names
+
 
 def test_admin_keeps_the_default_habits(client, second_client):
     helpers.login_admin(second_client)

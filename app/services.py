@@ -306,16 +306,17 @@ def habit_view(habit: Habit, check_ins: Iterable[date], today_date: date) -> dic
 
 # --- default data for a new user --------------------------------------------
 
+def add_default_categories(user: User) -> None:
+    """Give a new user the default categories; the habit list stays empty."""
+    for name in DEFAULT_CATEGORIES:
+        user.categories.append(Category(name=name))
+
+
 def add_default_habits(session: Session, user: User) -> None:
-    """Give a new user their own copy of the default categories and habits."""
+    """Give the demonstration administrator the default habits and check-ins."""
     current = today(session)
     week = week_start(current)
-
-    categories: dict[str, Category] = {}
-    for name in DEFAULT_CATEGORIES:
-        category = Category(name=name)
-        user.categories.append(category)
-        categories[name] = category
+    categories = {category.name: category for category in user.categories}
 
     def week_days(offset: int, day_offsets: Iterable[int]) -> list[date]:
         monday = week + timedelta(days=7 * offset)
