@@ -24,7 +24,8 @@
 - Every page needs a login; without one the browser is sent to `/login`
 - Every user sees and changes only their own habits and categories; another
   user's record answers 404
-- A new user gets a default list of categories and habits that they can change
+- The administrator gets a default list of categories and habits for the
+  demonstration; a new user starts with an empty list and creates their own
 - Errors are shown on the page: username already taken, wrong username or
   password, different passwords, invalid name or goal
 - A habit has a name, a **weekly target** (`goal`, 1-7 days per week), an active
@@ -49,7 +50,7 @@
   dialog (create and delete categories)
 - JSON API with `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and meaningful status
   codes (200, 201, 204, 401, 404, 409, 422)
-- Automated tests: `pytest` runs 25 tests on a temporary SQLite database; the
+- Automated tests: `pytest` runs 26 tests on a temporary SQLite database; the
   working `habits.db` is never touched
 - A demo clock for the administrator only: `Next day` moves the date the
   application treats as today; `Reset` returns to the real date **and deletes

@@ -13,11 +13,16 @@ def test_page_redirects_to_login(client):
     assert client.get("/login").status_code == 200
 
 
-def test_register_logs_in_and_creates_default_habits(client):
+def test_register_logs_in_with_an_empty_habit_list(client):
     assert helpers.register(client, "alice").status_code == 303
     response = client.get("/api/habits")
     assert response.status_code == 200
-    habits = response.json()
+    assert response.json() == []
+
+
+def test_admin_keeps_the_default_habits(client, second_client):
+    helpers.login_admin(second_client)
+    habits = second_client.get("/api/habits").json()
     assert len(habits) >= 3
     for habit in habits:
         assert {"id", "name", "goal", "week_streak", "bonus_weeks", "weeks"} <= set(habit)
