@@ -179,6 +179,7 @@
       Week streak {{ view.week_streak }} · best {{ view.best_week_streak }} ·
       bonus {{ view.bonus_weeks }} wk · {{ view.bonus_days }} d
     </p>
+    {% if view.history %}
     <table class="week-stats">
       <thead>
         <tr>
@@ -216,6 +217,9 @@
         {% endfor %}
       </tbody>
     </table>
+    {% else %}
+    <p class="hint">None</p>
+    {% endif %}
     <div class="card-actions">
       <button class="button" type="button" data-dialog-close>Close</button>
     </div>

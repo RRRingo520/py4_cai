@@ -36,7 +36,7 @@
   the target (streak), best streak, bonus weeks and bonus days; the **Stats**
   button opens the last 8 weeks with done / target / result per week, starting
   at the week of the first check-in (the current week shows "In progress" until
-  it is met)
+  it is met); a habit without any check-in shows "None"
 - Status: `0` paused, `1` in progress, `2` weekly goal met this week (it resets
   every Monday; there is no permanent "completed" state)
 - When a week is met with extra check-ins the ring becomes fully solid and gets

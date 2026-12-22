@@ -254,29 +254,32 @@ def habit_view(habit: Habit, check_ins: Iterable[date], today_date: date) -> dic
             }
         )
 
+    # Weekly statistics: the last HISTORY_WEEKS weeks that contain a check-in,
+    # newest first. This is the same as
+    #   SELECT date FROM check_ins WHERE habit_id = ? ORDER BY date DESC
+    # grouped by week; a habit without any check-in has an empty history.
     history: list[dict] = []
-    oldest = current_week - timedelta(days=7 * (HISTORY_WEEKS - 1))
-    # the statistics start at the week of the first check-in: weeks before it
-    # were never used and must not look like missed weeks
     first_check_week = min((week_start(day) for day in dates), default=None)
-    history_start = max(first_check_week or current_week, oldest)
-    for week in weeks:
-        if week < history_start:
-            continue
-        info = infos[week]
-        history.append(
-            {
-                "week_start": week,
-                "week_end": week + timedelta(days=6),
-                "count": info["count"],
-                "target": info["target"],
-                "met": info["met"],
-                "extra": info["extra"],
-                "perfect": info["perfect"],
-                "current": week == current_week,
-            }
-        )
-    history.reverse()  # newest first
+    if first_check_week is not None:
+        oldest = current_week - timedelta(days=7 * (HISTORY_WEEKS - 1))
+        history_start = max(first_check_week, oldest)
+        for week in weeks:
+            if week < history_start:
+                continue
+            info = infos[week]
+            history.append(
+                {
+                    "week_start": week,
+                    "week_end": week + timedelta(days=6),
+                    "count": info["count"],
+                    "target": info["target"],
+                    "met": info["met"],
+                    "extra": info["extra"],
+                    "perfect": info["perfect"],
+                    "current": week == current_week,
+                }
+            )
+        history.reverse()  # newest first
 
     return {
         "habit": habit,
