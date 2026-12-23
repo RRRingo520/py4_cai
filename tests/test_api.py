@@ -30,6 +30,8 @@ def test_admin_keeps_the_default_habits(client, second_client):
     assert len(habits) >= 3
     for habit in habits:
         assert {"id", "name", "goal", "week_streak", "bonus_weeks", "weeks"} <= set(habit)
+        assert habit["weeks"] == []          # no seeded check-ins: statistics start empty
+        assert habit["total_check_ins"] == 0
 
 
 def test_duplicate_username_is_rejected(client):

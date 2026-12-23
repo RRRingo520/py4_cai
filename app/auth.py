@@ -73,16 +73,16 @@ def create_user(
         is_admin=is_admin,
     )
     services.add_default_categories(user)
-    if is_admin:
-        # only the demonstration administrator gets the default habits; a
-        # regular user starts with an empty habit list
-        services.add_default_habits(session, user)
     session.add(user)
     try:
         session.commit()
     except IntegrityError:  # the only unique column of users is the username
         session.rollback()
         raise UsernameTaken(username) from None
+    if is_admin:
+        # only the demonstration administrator gets the default habits; a
+        # regular user starts with an empty habit list
+        services.add_default_habits(session, user)
     return user
 
 

@@ -26,7 +26,8 @@
   user's record answers 404
 - The administrator gets a default list of categories and habits for the
   demonstration; a new user gets the default categories (Health, Learning) but
-  starts with an empty habit list and creates their own habits
+  starts with an empty habit list and creates their own habits; no check-ins
+  are pre-seeded, so the weekly statistics start empty ("None") for everyone
 - Errors are shown on the page: username already taken, wrong username or
   password, different passwords, invalid name or goal
 - A habit has a name, a **weekly target** (`goal`, 1-7 days per week), an active

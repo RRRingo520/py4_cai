@@ -14,7 +14,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.config import DEFAULT_CATEGORIES
+from app.config import DEFAULT_CATEGORIES, DEFAULT_HABITS
 from app.models import AppClock, Category, CheckIn, Habit, HabitTarget, User
 
 CLOCK_ID = 1
@@ -313,55 +313,24 @@ def add_default_categories(user: User) -> None:
 
 
 def add_default_habits(session: Session, user: User) -> None:
-    """Give the demonstration administrator the default habits and check-ins."""
-    current = today(session)
-    week = week_start(current)
+    """Give the demonstration administrator the default habits.
+
+    No check-ins and no past target snapshots are created: the weekly
+    statistics start empty (shown as "None") and only real check-ins appear.
+    """
     categories = {category.name: category for category in user.categories}
-
-    def week_days(offset: int, day_offsets: Iterable[int]) -> list[date]:
-        monday = week + timedelta(days=7 * offset)
-        return [monday + timedelta(days=day) for day in day_offsets]
-
-    def add_habit(
-        name: str,
-        goal: int,
-        category: str,
-        active: bool,
-        target_weeks: Iterable[int],
-        check_days: Iterable[date],
-    ) -> None:
+    week = week_start(today(session))
+    for name, goal, category_name, active in DEFAULT_HABITS:
         habit = Habit(
             name=name,
             goal=goal,
             active=active,
             user=user,
-            category=categories[category],
+            category=categories[category_name],
         )
-        for offset in target_weeks:
-            habit.targets.append(
-                HabitTarget(week_start=week + timedelta(days=7 * offset), target=goal)
-            )
-        for day in check_days:
-            habit.check_ins.append(CheckIn(date=day))
+        habit.targets.append(HabitTarget(week_start=week, target=goal))
         user.habits.append(habit)
-
-    # two completed weeks: 3 of 3 and 3 of 3 -> week streak 2
-    add_habit(
-        "Morning run", 3, "Health", True, [-2, -1, 0],
-        week_days(-2, [0, 2, 4]) + week_days(-1, [0, 2, 4]),
-    )
-    # 4 of 4 last week was met, this week the previous one had one extra day
-    add_habit(
-        "Read 20 pages", 4, "Learning", True, [-2, -1, 0],
-        week_days(-2, [0, 1, 2, 3]) + week_days(-1, [0, 1, 2, 3, 4]),
-    )
-    # a perfect week: 7 of 7 last week
-    add_habit(
-        "Meditate", 7, "Health", True, [-1, 0],
-        week_days(-1, range(7)),
-    )
-    # paused on purpose, so the paused state is visible right away
-    add_habit("Drink 2 litres of water", 7, "Health", False, [0], [])
+    session.commit()
 
 
 # --- operations -------------------------------------------------------------
